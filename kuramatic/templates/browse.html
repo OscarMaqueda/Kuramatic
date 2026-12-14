@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+{% block title %}{{ (query.q ~ ' · ') if query.q }}{{ home_title }} · {{ settings.site_name }}{% endblock %}
+{% block content %}
+<section class="browse-head">
+  <div>
+    <h1>{% if filtered %}{{ t('browse.results') }}{% else %}{{ home_title }}{% endif %}</h1>
+    <p class="muted">{{ t('browse.count', n=t.number(total)) if total != 1 else t('browse.count_one') }}</p>
+  </div>
+  <form class="filters" method="get" action="/" data-autosubmit>
+    {% if query.q %}<input type="hidden" name="q" value="{{ query.q }}">{% endif %}
+    {% for tg in query.tags %}<input type="hidden" name="tag" value="{{ tg }}">{% endfor %}
+    <label class="select">
+      <span class="sr-only">{{ t('browse.works_in') }}</span>
+      <select name="version">
+        <option value="">{{ t('browse.any_version') }}</option>
+        {% for v in versions %}<option value="{{ v }}" {{ 'selected' if v == query.version }}>{{ v }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="select">
+      <span class="sr-only">{{ t('browse.format') }}</span>
+      <select name="format">
+        <option value="">{{ t('browse.any_format') }}</option>
+        {% for fm in ['litematic', 'schem', 'schematic', 'nbt'] %}<option value="{{ fm }}" {{ 'selected' if fm == query.format }}>.{{ fm }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="select">
+      <span class="sr-only">{{ t('browse.sort') }}</span>
+      <select name="sort">
+        {% for k in ['new', 'old', 'updated', 'rating', 'downloads', 'name', 'name_desc', 'blocks', 'small'] %}<option value="{{ k }}" {{ 'selected' if k == query.sort }}>{{ t('sort.' ~ k) }}</option>{% endfor %}
+      </select>
+    </label>
+    <noscript><button class="btn" type="submit">{{ t('browse.apply') }}</button></noscript>
+  </form>
+</section>
+
+{% if tags %}
+<nav class="tagbar" aria-label="{{ t('browse.tags') }}">
+  <ul class="chips">
+    <li><a class="chip {{ 'chip-on' if not query.tags }}" href="{{ tagless_url }}">{{ t('browse.all') }}</a></li>
+    {% for name, n in tags %}
+    <li><a class="chip {{ 'chip-on' if tag_on(name) }}" href="{{ tag_url(name) }}"{% if tag_on(name) %} aria-current="true"{% endif %}>{{ name }} <span class="chip-n">{{ n }}</span></a></li>
+    {% endfor %}
+  </ul>
+</nav>
+{% endif %}
+
+{% if filtered %}
+<p class="active-filters">
+  {% for key, label, href in pills %}
+  <a class="pill pill-x" href="{{ href }}" title="{{ t('browse.remove_filter') }}" aria-label="{{ t('browse.remove_filter') }}: {{ label }}">{{ label }}<svg class="ic ic-sm" aria-hidden="true"><use href="#i-x"/></svg></a>
+  {% endfor %}
+  <a class="link" href="/{{ '?sort=' ~ query.sort if query.sort != 'new' }}">{{ t('browse.clear') }}</a>
+</p>
+{% endif %}
+
+{% if rows %}
+<div class="grid">
+  {% for s in rows %}{% include 'partials/card.html' %}{% endfor %}
+</div>
+{% if pages > 1 %}
+<nav class="pager" aria-label="{{ t('browse.pages') }}">
+  {% if query.page > 1 %}<a class="btn btn-ghost" href="{{ page_url(query.page - 1) }}" rel="prev"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg>{{ t('browse.prev') }}</a>{% endif %}
+  <span class="muted">{{ t('browse.page_of', p=query.page, n=pages) }}</span>
+  {% if query.page < pages %}<a class="btn btn-ghost" href="{{ page_url(query.page + 1) }}" rel="next">{{ t('browse.next') }}<svg class="ic" aria-hidden="true"><use href="#i-right"/></svg></a>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+<div class="empty">
+  <img src="{{ logo_url }}" width="72" height="72" alt="">
+  {% if filtered %}
+  <h2>{{ t('browse.no_results') }}</h2>
+  <p class="muted">{{ t('browse.no_results_help') }}</p>
+  <a class="btn" href="/">{{ t('browse.clear') }}</a>
+  {% elif viewer.can_upload %}
+  <h2>{{ t('browse.empty') }}</h2>
+  <p class="muted">{{ t('browse.empty_help') }}</p>
+  <a class="btn btn-accent" href="/upload"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg>{{ t('nav.upload') }}</a>
+  {% else %}
+  {# a visitor who cannot upload (public vault, logged out) #}
+  <h2>{{ t('browse.empty_public') }}</h2>
+  <p class="muted">{{ t('browse.empty_public_help') }}</p>
+  <div class="empty-actions">
+    {% if settings.registration %}<a class="btn btn-accent" href="/register">{{ t('nav.register') }}</a>{% endif %}
+    <a class="btn {{ 'btn-ghost' if settings.registration else 'btn-accent' }}" href="/login?next=/">{{ t('nav.login') }}</a>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

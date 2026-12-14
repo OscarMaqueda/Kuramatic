@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{{ settings.site_name }}{% endblock %}</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="{{ logo_url }}">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png?v={{ version }}">
+<meta name="theme-color" content="#0d0f13">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="{{ settings.site_name }}">
+<link rel="stylesheet" href="/static/css/app.css?v={{ version }}">
+<script src="/static/js/theme.js?v={{ version }}"></script>
+<script src="/static/js/app.js?v={{ version }}" defer></script>
+{% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}" data-cancel="{{ t('common.cancel') }}" data-ok="{{ t('common.ok') }}" data-msg-failed="{{ t('common.request_failed') }}" data-msg-too-big="{{ t('error.too_big') }}" data-show-password="{{ t('common.show_password') }}" data-hide-password="{{ t('common.hide_password') }}" data-datetime="{{ t.datetime_pattern() }}" data-date="{{ t.meta.date }}" data-months="{{ t.meta.months|join(',') }}">
+<svg width="0" height="0" class="sprite" aria-hidden="true" focusable="false">
+  <defs>
+    <pattern id="mi-px" width="4" height="4" patternUnits="userSpaceOnUse">
+      <rect width="1" height="1" fill="#fff" opacity=".22"/><rect x="2" y="1" width="1" height="1" fill="#000" opacity=".22"/>
+      <rect x="1" y="3" width="1" height="1" fill="#000" opacity=".16"/><rect x="3" y="2" width="1" height="1" fill="#fff" opacity=".16"/>
+    </pattern>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4Zm9-13 4 4"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-cube" viewBox="0 0 24 24"><path d="m12 2.5 8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5L12 2.5Zm0 9.5 8.5-4.75M12 12 3.5 7.25M12 12v9.5"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5m11-5v5h-5"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7M6 9.5V20h12V9.5"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4.5h-4.5"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4V8Z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7L8 5Z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 9v4m0 3.5v.5M10.3 4.2 2.7 17.5A2 2 0 0 0 4.4 20.5h15.2a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol>
+    <symbol id="i-grip" viewBox="0 0 24 24"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-5.5 6.5-5.5s6.5 1.9 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c2.3.6 3.5 2.4 3.5 5.5"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></symbol>
+    <symbol id="i-fly" viewBox="0 0 24 24"><path d="M12 3c2 2 3 5 3 8v5l-3 2-3-2v-5c0-3 1-6 3-8Zm-3 9-4 3v3l4-1.5M15 12l4 3v3l-4-1.5M12 18v3"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M6 14h.01M18 14h.01M9 14h6"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3Z"/></symbol>
+    <symbol id="i-bold" viewBox="0 0 24 24"><path d="M7 5h6a3.5 3.5 0 0 1 0 7H7V5Zm0 7h7a3.5 3.5 0 0 1 0 7H7v-7Z"/></symbol>
+    <symbol id="i-italic" viewBox="0 0 24 24"><path d="M10 5h8M6 19h8M14 5l-4 14"/></symbol>
+    <symbol id="i-strike" viewBox="0 0 24 24"><path d="M4 12h16M16 7.5C15.4 5.9 13.9 5 12 5c-2.5 0-4 1.4-4 3.2M8 16.5c.6 1.6 2.1 2.5 4 2.5 2.5 0 4-1.4 4-3.2"/></symbol>
+    <symbol id="i-heading" viewBox="0 0 24 24"><path d="M6 5v14M18 5v14M6 12h12"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></symbol>
+    <symbol id="i-olist" viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10M4 5h1.5v4M4 9h3M4 14.5c0-.8.7-1.5 1.5-1.5S7 13.7 7 14.5c0 1.2-3 2-3 3.5h3"/></symbol>
+    <symbol id="i-quote" viewBox="0 0 24 24"><path d="M5 18c2-1 3-3 3-6V7H4v5h4M15 18c2-1 3-3 3-6V7h-4v5h4"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/></symbol>
+    <symbol id="i-chain" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-texture" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 9.5h16M4 14.5h16M9.5 4v16M14.5 4v16"/></symbol>
+    <symbol id="i-reply" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A9.7 9.7 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7c1.9 0 3.6-.6 5-1.4M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 4 2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6L12 4Z"/></symbol>
+  </defs>
+</svg>
+
+<a class="skip" href="#main">{{ t('nav.skip') }}</a>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="/" aria-label="{{ settings.site_name }}">
+      <img src="{{ logo_url }}" width="30" height="30" alt="">
+      <span>{{ settings.site_name }}</span>
+    </a>
+    {% if viewer and viewer.can_view %}
+    <form class="top-search" action="/" method="get" role="search">
+      <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
+      <input type="search" name="q" value="{{ query.q if query is defined else '' }}" placeholder="{{ t('nav.search') }}" aria-label="{{ t('nav.search') }}" autocomplete="off">
+    </form>
+    {% endif %}
+    <nav class="top-actions">
+      {% if viewer and viewer.can_upload %}
+      <a class="btn btn-accent" href="/upload"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg><span class="hide-sm">{{ t('nav.upload') }}</span></a>
+      {% endif %}
+      {% if languages|length > 1 %}
+      <div class="menu">
+        <button class="btn btn-ghost lang" type="button" data-menu aria-expanded="false" aria-haspopup="true" title="{{ t('nav.language') }}">
+          <svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg><span>{{ lang|upper }}</span>
+        </button>
+        <div class="menu-pop menu-langs" hidden>
+          {% for code, name in languages %}
+          <a href="/lang/{{ code }}?next={{ path_qs|urlencode }}" lang="{{ code }}" {{ 'aria-current=true' if code == lang }}>
+            <span class="lang-code">{{ code|upper }}</span>{{ name }}{% if code == lang %}<svg class="ic ic-sm lang-on" aria-hidden="true"><use href="#i-check"/></svg>{% endif %}</a>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+      <button class="btn btn-ghost btn-icon" type="button" data-theme-toggle title="{{ t('nav.theme') }}" aria-label="{{ t('nav.theme') }}">
+        <svg class="ic only-dark" aria-hidden="true"><use href="#i-sun"/></svg>
+        <svg class="ic only-light" aria-hidden="true"><use href="#i-moon"/></svg>
+      </button>
+      {% if viewer and viewer.logged_in %}
+      <div class="menu">
+        <button class="btn btn-ghost avatar-btn" type="button" data-menu aria-expanded="false" aria-haspopup="true">
+          <span class="avatar" aria-hidden="true">{{ viewer.user.username[:1]|upper }}</span>
+          <span class="hide-sm">{{ viewer.user.username }}</span>
+        </button>
+        <div class="menu-pop" hidden>
+          <a href="/account"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg>{{ t('nav.account') }}</a>
+          {% if viewer.user.is_admin %}<a href="/admin/users"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg>{{ t('nav.users') }}</a>
+          <a href="/admin/textures"><svg class="ic" aria-hidden="true"><use href="#i-texture"/></svg>{{ t('nav.textures') }}</a>{% endif %}
+          <form method="post" action="/logout"><input type="hidden" name="csrf_token" value="{{ csrf }}">
+            <button type="submit"><svg class="ic" aria-hidden="true"><use href="#i-logout"/></svg>{{ t('nav.logout') }}</button></form>
+        </div>
+      </div>
+      {% elif viewer and not viewer.auth %}
+      <a class="btn btn-ghost btn-icon" href="/admin/textures" title="{{ t('nav.textures') }}" aria-label="{{ t('nav.textures') }}"><svg class="ic" aria-hidden="true"><use href="#i-texture"/></svg></a>
+      {% elif viewer and viewer.auth and not path.startswith('/login') and not path.startswith('/setup') %}
+      <a class="btn btn-ghost" href="/login?next={{ path_qs|urlencode }}">{{ t('nav.login') }}</a>
+      {% if settings.registration %}<a class="btn btn-ghost hide-sm" href="/register">{{ t('nav.register') }}</a>{% endif %}
+      {% endif %}
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="{% block main_class %}wrap{% endblock %}">
+{% block content %}{% endblock %}
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <span>{{ settings.site_name }} · Kuramatic {{ app_version }}</span>
+    {% if viewer and not viewer.auth %}<span class="pill pill-warn" title="{{ t('foot.open_mode_help') }}">{{ t('foot.open_mode') }}</span>{% endif %}
+    <span class="muted">{{ t('foot.note') }}</span>
+  </div>
+</footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>

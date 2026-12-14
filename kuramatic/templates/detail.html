@@ -1,0 +1,194 @@
+{% extends 'base.html' %}
+{% block title %}{{ s.name }} · {{ settings.site_name }}{% endblock %}
+{% block head %}<script type="module" src="/static/js/viewer.js?v={{ version }}"></script>{% endblock %}
+{% block content %}
+{% set mv = a.get('min_version') or {} %}
+{% set sw = a.get('saved_with') %}
+<nav class="crumbs"><a href="/"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg>{{ home_title }}</a></nav>
+
+<section class="detail-head">
+  <div class="detail-title">
+    <h1>{{ s.name }}</h1>
+    <p class="muted">
+      {% if s.author %}{{ t('detail.by') }} <strong class="fg">{{ s.author }}</strong>{% endif %}
+      {% if s.source_url %}{% if s.author %} · {% endif %}<a class="link" href="{{ s.source_url }}" rel="nofollow noopener noreferrer" target="_blank">{{ t('detail.source') }} <svg class="ic ic-sm" aria-hidden="true"><use href="#i-link"/></svg></a>{% endif %}
+    </p>
+    {% if comments_on or s.rating_count %}
+    <div class="rating-row">
+      <span class="rating-summary" data-rating-summary {{ 'hidden' if not s.rating_count }}>
+        <span data-r="stars">{{ stars_html(s.rating_avg) }}</span><strong data-r="avg">{{ t.number(s.rating_avg|round(1)) if s.rating_count }}</strong>
+        <span class="muted" data-r="count">{% if s.rating_count %}{{ t('rating.count', n=t.number(s.rating_count)) if s.rating_count != 1 else t('rating.count_one') }}{% endif %}</span></span>
+      {% if viewer.user and can_rate %}
+      <form class="rate-form" method="post" action="/s/{{ s.id }}/rate" data-rate-form>
+        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+        <span class="muted">{{ t('rating.yours') }}</span>
+        <span class="rate-stars" role="group" aria-label="{{ t('rating.yours') }}">
+          {% for n in range(1, 6) %}<button type="submit" name="stars" value="{{ n }}" class="rate-star {{ 'on' if n <= my_rating }}" aria-pressed="{{ 'true' if n == my_rating else 'false' }}" aria-label="{{ t('rating.n_stars', n=n) }}" title="{{ t('rating.n_stars', n=n) }}"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg></button>{% endfor %}
+        </span>
+        <button type="submit" name="stars" value="0" class="link-btn" data-rate-clear {{ 'hidden' if not my_rating }}>{{ t('rating.clear') }}</button>
+      </form>
+      {% elif comments_on and not viewer.user and not s.rating_count %}
+      <a class="muted small link" href="/login?next={{ ('/s/' ~ s.id ~ '-' ~ s.slug)|urlencode }}">{{ t('rating.login') }}</a>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+  <div class="detail-actions">
+    <a class="btn btn-accent btn-lg" href="/s/{{ s.id }}/download" download>
+      <svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>{{ t('detail.download') }}
+      <span class="btn-sub">.{{ s.file_format }} · {{ s.file_size|filesize(t) }}</span>
+    </a>
+    {% if can_edit %}
+    <a class="btn" href="/s/{{ s.id }}/edit"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg>{{ t('detail.edit') }}</a>
+    <button class="btn btn-ghost btn-danger" type="button" data-open-dialog="delete-dialog" title="{{ t('detail.delete') }}"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg><span class="sr-only">{{ t('detail.delete') }}</span></button>
+    {% endif %}
+  </div>
+</section>
+
+<div class="detail-grid">
+  <section class="panel media" data-tabs>
+    <div class="tabs" role="tablist">
+      {% if s.photos %}<button role="tab" type="button" data-tab="photos" aria-selected="true"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg>{{ t('detail.photos') }} <span class="chip-n">{{ s.photos|length }}</span></button>{% endif %}
+      {% if s.has_preview %}<button role="tab" type="button" data-tab="view3d" aria-selected="{{ 'false' if s.photos else 'true' }}"><svg class="ic" aria-hidden="true"><use href="#i-cube"/></svg>{{ t('detail.view3d') }}</button>{% endif %}
+    </div>
+    {% if s.photos %}
+    <div class="tabpanel" data-panel="photos">
+      <div class="gallery" data-gallery>
+        <button class="gallery-main" type="button" data-lightbox="0" aria-label="{{ t('detail.enlarge') }}">
+          <img src="/photos/{{ s.photos[0].stored }}.webp" alt="{{ s.name }}" width="{{ s.photos[0].width }}" height="{{ s.photos[0].height }}">
+        </button>
+        {% if s.photos|length > 1 %}
+        <div class="thumbs">
+          {% for p in s.photos %}
+          <button type="button" class="thumb {{ 'on' if loop.first }}" data-full="/photos/{{ p.stored }}.webp" data-index="{{ loop.index0 }}" aria-label="{{ t('detail.photo_n', n=loop.index) }}">
+            <img src="/photos/{{ p.stored }}-thumb.webp" alt="" loading="lazy">
+          </button>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+    {% if s.has_preview %}
+    <div class="tabpanel" data-panel="view3d" {{ 'hidden' if s.photos }}>
+      {% with src='/s/' ~ s.id ~ '/preview.krv?v=' ~ preview_key ~ '-' ~ (s.file_sha256 or '')[:8], capture=false %}{% include 'partials/viewer.html' %}{% endwith %}
+    </div>
+    {% endif %}
+    {% if not s.photos and not s.has_preview %}
+    <div class="media-empty muted">{{ t('detail.no_media') }}</div>
+    {% endif %}
+  </section>
+
+  <aside class="panel facts">
+    <div class="fact-version">
+      <span class="label">{{ t('detail.works_in') }}</span>
+      <strong>{{ version_label(s.version_min, s.version_max) or t('detail.unknown') }}</strong>
+    </div>
+    {% if mv.get('version') %}
+    <p class="note">
+      <svg class="ic ic-sm" aria-hidden="true"><use href="#i-check"/></svg>
+      {{ t('detail.detected', v=mv.version) }}
+      <span class="muted">({{ mv.by[:3]|map('block_name')|join(', ') }}{{ '…' if mv.by|length > 3 }})</span>
+    </p>
+    {% elif mv.get('pre_flattening') %}
+    <p class="note muted">{{ t('detail.pre_flattening') }}</p>
+    {% endif %}
+    <dl class="facts-list">
+      <div><dt>{{ t('detail.size') }}</dt><dd class="mono">{{ s.size_x }} × {{ s.size_y }} × {{ s.size_z }}</dd></div>
+      <div><dt>{{ t('detail.blocks') }}</dt><dd>{{ t.number(s.block_count) }}</dd></div>
+      <div><dt>{{ t('detail.format') }}</dt><dd>.{{ s.file_format }}{% if a.get('format_version') %} <span class="muted">({{ a.format_version }})</span>{% endif %}</dd></div>
+      {% if sw %}<div class="has-help" title="{{ t('detail.saved_with_help', dv=sw.data_version) }}"><dt>{{ t('detail.saved_with') }}</dt><dd>{% if sw.version %}{{ sw.version if sw.exact else t('detail.snapshot_after', v=sw.version) }}{% else %}?{% endif %}</dd></div>{% endif %}
+      {% if (a.get('regions') or 1) > 1 %}<div><dt>{{ t('detail.regions') }}</dt><dd>{{ a.regions }}</dd></div>{% endif %}
+      <div><dt>{{ t('detail.downloads') }}</dt><dd>{{ t.number(s.downloads) }}</dd></div>
+      <div><dt>{{ t('detail.added') }}</dt><dd>{{ t.local(s.created_at) }}</dd></div>
+      {% if s.owner %}<div><dt>{{ t('detail.uploaded_by') }}</dt><dd>{{ s.owner.username }}</dd></div>{% endif %}
+    </dl>
+    {% if s.tags %}
+    <div class="facts-chips">
+      <span class="label">{{ t('detail.tags') }}</span>
+      <ul class="chips">{% for tg in s.tags %}<li><a class="chip" href="/?tag={{ tg.name|urlencode }}">{{ tg.name }}</a></li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+  </aside>
+</div>
+
+{% set video = video_embed(s.video_url) %}
+{% if s.description or s.video_url %}
+<section class="panel prose-panel">
+  {% if s.description %}<div class="prose">{{ s.description|markdown }}</div>{% endif %}
+  {% if video %}
+  <div class="video">
+    <iframe src="{{ video.src }}" title="{{ video.site }}" loading="lazy"
+            referrerpolicy="strict-origin-when-cross-origin" allowfullscreen
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"></iframe>
+  </div>
+  {% elif s.video_url %}
+  <a class="video-card" href="{{ s.video_url }}" rel="nofollow noopener noreferrer" target="_blank">
+    <span class="video-card-play" aria-hidden="true"><svg class="ic"><use href="#i-play"/></svg></span>
+    <span class="video-card-text"><strong>{{ t('detail.watch_on', site=url_host(s.video_url)) }}</strong>
+      <span class="muted small truncate">{{ s.video_url }}</span></span>
+    <svg class="ic ic-sm video-card-out" aria-hidden="true"><use href="#i-link"/></svg>
+  </a>
+  {% endif %}
+</section>
+{% endif %}
+
+{% set mats = a.get('materials') or [] %}
+{% if mats %}
+<details class="panel materials" id="materials">
+  <summary>
+    <h2>{{ t('detail.materials') }} <span class="chip-n">{{ mats|length }}</span></h2>
+    <span class="muted small hide-sm">{{ t('detail.materials_summary', items=t.number(mats|sum(attribute='count')), blocks=t.number(s.block_count)) }}</span>
+    <span class="mat-open">{{ t('detail.show_materials') }}<svg class="ic ic-sm" aria-hidden="true"><use href="#i-chevron"/></svg></span>
+  </summary>
+  <div class="panel-tools mat-tools">
+    <label class="mini-search"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-search"/></svg>
+      <input type="search" id="mat-filter" placeholder="{{ t('detail.filter') }}" data-filter-table="mat-table" aria-label="{{ t('detail.filter') }}"></label>
+    <button class="btn btn-ghost btn-sm" type="button" data-copy-materials="mat-table" data-done="{{ t('detail.copied') }}"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-copy"/></svg>{{ t('detail.copy') }}</button>
+  </div>
+  <table class="mat-table" id="mat-table">
+    <thead><tr><th class="sr-only">{{ t('detail.icon') }}</th><th>{{ t('detail.item') }}</th><th class="num">{{ t('detail.count') }}</th><th class="num hide-sm">{{ t('detail.stacks') }}</th></tr></thead>
+    <tbody>
+    {% for m in mats %}
+      <tr data-name="{{ display_name(m.item)|lower }} {{ m.item }}">
+        <td class="mat-ico">{{ material_icon(m.item) }}</td>
+        <td>{{ display_name(m.item) }}{% if is_creative(m.item) %} <span class="pill pill-sm">{{ t('detail.creative') }}</span>{% endif %}</td>
+        <td class="num mono">{{ t.number(m.count) }}</td>
+        <td class="num muted hide-sm">{{ stacks(m.count, stack_size(m.item)) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if a.get('block_entities') or a.get('entities') %}
+  <p class="muted small">{{ t('detail.not_counted', b=a.block_entities or 0, e=a.entities or 0) }}</p>
+  {% endif %}
+</details>
+{% endif %}
+
+{% if comments_on %}{% include 'partials/comments.html' %}{% endif %}
+
+{% if can_edit %}
+<dialog id="delete-dialog" class="dialog">
+  <form method="post" action="/s/{{ s.id }}/delete">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <h2>{{ t('detail.delete_title') }}</h2>
+    <p>{{ t('detail.delete_text', name=s.name) }}</p>
+    <div class="dialog-actions">
+      <button class="btn" type="button" data-close-dialog>{{ t('common.cancel') }}</button>
+      <button class="btn btn-danger-solid" type="submit"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg>{{ t('detail.delete') }}</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
+
+{% if s.photos %}
+<dialog class="lightbox" id="lightbox" data-photos='{{ s.photos|map(attribute="stored")|list|tojson }}'>
+  <button class="lb-close btn btn-icon btn-ghost" type="button" data-close-dialog aria-label="{{ t('common.close') }}"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+  {% if s.photos|length > 1 %}
+  <button class="lb-prev btn btn-icon btn-ghost" type="button" data-lb="-1" aria-label="{{ t('browse.prev') }}"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg></button>
+  <button class="lb-next btn btn-icon btn-ghost" type="button" data-lb="1" aria-label="{{ t('browse.next') }}"><svg class="ic" aria-hidden="true"><use href="#i-right"/></svg></button>
+  {% endif %}
+  <img alt="{{ s.name }}">
+</dialog>
+{% endif %}
+{% endblock %}

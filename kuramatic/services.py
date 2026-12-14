@@ -1,0 +1,399 @@
+"""Use cases shared by the HTML pages and the JSON API."""
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import unicodedata
+from dataclasses import dataclass, field
+from urllib.parse import urlparse
+
+from sqlalchemy import Select, and_, func, or_, select
+from sqlalchemy.orm import Session, selectinload
+
+from . import images, storage, versions
+from .models import Comment, Photo, Rating, Schematic, Tag, User, schematic_tags
+
+PAGE_SIZE = 24
+SORTS = {
+    'new': (Schematic.created_at.desc(),),
+    'old': (Schematic.created_at.asc(),),
+    'name': (func.lower(Schematic.name).asc(),),
+    'name_desc': (func.lower(Schematic.name).desc(),),
+    'downloads': (Schematic.downloads.desc(), Schematic.created_at.desc()),
+    'blocks': (Schematic.block_count.desc(),),
+    'small': (Schematic.block_count.asc(),),
+    'updated': (Schematic.updated_at.desc(),),
+    'rating': (Schematic.rating_avg.desc().nulls_last(), Schematic.rating_count.desc(), Schematic.created_at.desc()),
+}
+COMMENT_MAX = 2000
+FORMATS = ('litematic', 'schem', 'schematic', 'nbt')
+
+
+def fold(text: str) -> str:
+    """Lowercase without accents: 'Decoración' -> 'decoracion'."""
+    nfkd = unicodedata.normalize('NFKD', text or '')
+    return ''.join(c for c in nfkd if not unicodedata.combining(c)).lower()
+
+
+def slugify(text: str) -> str:
+    s = re.sub(r'[^a-z0-9]+', '-', fold(text)).strip('-')
+    return s[:120] or 'schematic'
+
+
+def clean_list(raw: str | list[str] | None, max_items: int = 20, max_len: int = 40) -> list[str]:
+    """'farm, Redstone,farm ' -> ['farm', 'Redstone'] (deduplicated case-insensitively)."""
+    if raw is None:
+        return []
+    parts = raw if isinstance(raw, list) else re.split(r'[,\n]', raw)
+    out, seen = [], set()
+    for p in parts:
+        p = re.sub(r'\s+', ' ', str(p)).strip().lstrip('#')[:max_len]
+        if p and fold(p) not in seen:
+            seen.add(fold(p))
+            out.append(p)
+    return out[:max_items]
+
+
+def valid_url(url: str) -> bool:
+    try:
+        u = urlparse(url)
+    except ValueError:
+        return False
+    return u.scheme in ('http', 'https') and bool(u.netloc)
+
+
+@dataclass
+class Fields:
+    name: str = ''
+    description: str = ''
+    author: str = ''
+    source_url: str = ''
+    video_url: str = ''
+    version_min: str = ''
+    version_max: str = ''
+    tags: list[str] = field(default_factory=list)
+
+    def validate(self) -> dict[str, str]:
+        """Field -> translation key of the problem."""
+        errors = {}
+        self.name = self.name.strip()[:120]
+        self.author = self.author.strip()[:120]
+        self.description = self.description.strip()[:20000]
+        self.source_url = self.source_url.strip()[:500]
+        self.video_url = self.video_url.strip()[:500]
+        if not self.name:
+            errors['name'] = 'error.required'
+        for f in ('source_url', 'video_url'):
+            if getattr(self, f) and not valid_url(getattr(self, f)):
+                errors[f] = 'error.url'
+        vmin = versions.normalize(self.version_min) if self.version_min.strip() else None
+        vmax = versions.normalize(self.version_max) if self.version_max.strip() else None
+        if not self.version_min.strip():
+            errors['version_min'] = 'error.required'
+        elif not vmin:
+            errors['version_min'] = 'error.version'
+        if self.version_max.strip() and not vmax:
+            errors['version_max'] = 'error.version'
+        if vmin and vmax and versions.key(vmin) > versions.key(vmax):
+            errors['version_max'] = 'error.version_order'
+        self.version_min, self.version_max = vmin or '', vmax or ''
+        return errors
+
+
+def _upsert(db: Session, model, names: list[str]):
+    out = []
+    for n in names:
+        obj = db.scalar(select(model).where(model.name == n))
+        if obj is None:
+            obj = model(name=n)
+            db.add(obj)
+            db.flush()
+        out.append(obj)
+    return out
+
+
+def apply_fields(db: Session, s: Schematic, f: Fields) -> None:
+    s.name, s.slug = f.name, slugify(f.name)
+    s.description, s.author = f.description, f.author
+    s.source_url, s.video_url = f.source_url, f.video_url
+    s.version_min, s.version_max = f.version_min or None, f.version_max or None
+    s.version_min_key, s.version_max_key = versions.key(f.version_min), versions.key(f.version_max)
+    s.tags = _upsert(db, Tag, f.tags)
+    s.search_text = fold(' '.join([f.name, f.author, f.description[:2000], ' '.join(f.tags),
+                                   s.file_name or '']))
+
+
+def attach_file(s: Schematic, token: str) -> str | None:
+    """Move a pending upload (file + preview + analysis) onto a schematic. Returns the name of the
+    file it replaces, for the caller to delete once the change is saved."""
+    meta = storage.read_pending(token)
+    d = storage.pending_dir(token)
+    if not meta or not d:
+        raise FileNotFoundError(token)
+    info = meta['info']
+    old = s.file_stored if s.file_stored else None
+    stored = storage.new_id()
+    shutil.move(str(d / 'schematic.bin'), storage.files_dir() / stored)
+    s.file_stored = stored
+    s.file_name = meta['filename']
+    s.file_format = info['format']
+    s.file_size = meta['size']
+    s.file_sha256 = info['sha256']
+    s.data_version = info.get('data_version')
+    s.size_x, s.size_y, s.size_z = info['size']
+    s.block_count = info['blocks']
+    s.detected_version = (info.get('min_version') or {}).get('version')
+    s.analysis_json = json.dumps(info, separators=(',', ':'))
+    s.has_preview = (d / 'preview.krv.gz').exists()
+    return old
+
+
+def place_preview(s: Schematic, token: str) -> None:
+    d = storage.pending_dir(token)
+    if d and (d / 'preview.krv.gz').exists():
+        shutil.move(str(d / 'preview.krv.gz'), storage.preview_path(s.id))
+    else:
+        storage.safe_unlink(storage.preview_path(s.id))
+
+
+def add_photos(db: Session, s: Schematic, blobs: list[bytes]) -> list[Photo | None]:
+    """Store images after the current ones. Returns the new photos in the same order as
+    `blobs`, with None for any that could not be read."""
+    added: list[Photo | None] = []
+    pos = max((p.position for p in s.photos), default=-1) + 1
+    for data in blobs:
+        try:
+            stored, w, h = images.save_photo(data)
+        except images.PhotoError:
+            added.append(None)
+            continue
+        photo = Photo(stored=stored, width=w, height=h, position=pos)
+        s.photos.append(photo)
+        added.append(photo)
+        pos += 1
+    return added
+
+
+def order_photos(s: Schematic, added: list[Photo | None], order: str) -> None:
+    """Positions from the form's photo_order: 'e:<id>' is a photo already saved, 'n:<k>' the
+    k-th new one (plain ids, from forms without JavaScript, count as saved ones). The first
+    one is the cover; photos the order does not mention keep their place at the end."""
+    saved = {p.id: p for p in s.photos if p.id is not None}
+    ranked: list[Photo] = []
+    for token in order.split(','):
+        kind, _, value = token.strip().rpartition(':')
+        if not value.isdigit():
+            continue
+        k = int(value)
+        p = added[k] if kind == 'n' and k < len(added) else saved.get(k) if kind in ('', 'e') else None
+        if p is not None and p in s.photos and p not in ranked:
+            ranked.append(p)
+    rest = [p for p in sorted(s.photos, key=lambda p: p.position) if p not in ranked]
+    for i, p in enumerate(ranked + rest):
+        p.position = i
+
+
+def delete_schematic(db: Session, s: Schematic) -> None:
+    photos = [p.stored for p in s.photos]
+    files = [storage.files_dir() / s.file_stored, storage.preview_path(s.id), *storage.old_previews(s.id)]
+    db.delete(s)
+    db.commit()                                 # the files go only once the entry is really gone
+    for stored in photos:
+        images.delete_photo(stored)
+    storage.safe_unlink(*files)
+
+
+# ---------------------------------------------------------------- browsing
+
+MAX_TAG_FILTERS = 10
+
+
+def clean_tag_filters(raw: list[str]) -> list[str]:
+    """The tags asked for in a search: trimmed, without repeats (whatever the case), at most 10."""
+    out: list[str] = []
+    for t in raw:
+        t = t.strip()[:40]
+        if t and t.lower() not in {o.lower() for o in out}:
+            out.append(t)
+    return out[:MAX_TAG_FILTERS]
+
+
+@dataclass
+class Query:
+    q: str = ''
+    tags: list[str] = field(default_factory=list)       # all of them (each one narrows the results)
+    version: str = ''
+    format: str = ''
+    sort: str = 'new'
+    page: int = 1
+
+    def statement(self) -> Select:
+        stmt = select(Schematic)
+        for term in fold(self.q).split()[:8]:
+            stmt = stmt.where(Schematic.search_text.contains(term, autoescape=True))
+        for tag in self.tags[:MAX_TAG_FILTERS]:
+            stmt = stmt.where(Schematic.id.in_(
+                select(schematic_tags.c.schematic_id).join(Tag).where(func.lower(Tag.name) == tag.lower())))
+        if self.format in FORMATS:
+            stmt = stmt.where(Schematic.file_format == self.format)
+        k = versions.key(self.version)
+        if k:
+            stmt = stmt.where(and_(Schematic.version_min_key.is_not(None), Schematic.version_min_key <= k,
+                                   or_(Schematic.version_max_key.is_(None), Schematic.version_max_key >= k)))
+        return stmt
+
+
+def search(db: Session, query: Query) -> tuple[list[Schematic], int]:
+    stmt = query.statement()
+    total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    order = SORTS.get(query.sort, SORTS['new'])
+    page = max(1, query.page)
+    rows = db.scalars(stmt.options(selectinload(Schematic.photos), selectinload(Schematic.tags),
+                                   selectinload(Schematic.owner))
+                      .order_by(*order).offset((page - 1) * PAGE_SIZE).limit(PAGE_SIZE)).all()
+    return list(rows), total
+
+
+def popular_tags(db: Session, limit: int = 30) -> list[tuple[str, int]]:
+    rows = db.execute(select(Tag.name, func.count(schematic_tags.c.schematic_id).label('n'))
+                      .join(schematic_tags).group_by(Tag.id).order_by(func.count().desc(), Tag.name)
+                      .limit(limit)).all()
+    return [(r[0], r[1]) for r in rows]
+
+
+def all_tags(db: Session) -> list[str]:
+    return list(db.scalars(select(Tag.name).order_by(func.lower(Tag.name))).all())
+
+
+def prune_unused(db: Session) -> None:
+    """Forget tags no schematic uses any more."""
+    db.execute(Tag.__table__.delete().where(~Tag.id.in_(select(schematic_tags.c.tag_id))))
+    db.commit()
+
+
+def summary_json(s: Schematic) -> dict:
+    """Public JSON representation used by the API."""
+    a = s.analysis
+    return {
+        'id': s.id, 'name': s.name, 'slug': s.slug, 'url': f'/s/{s.id}-{s.slug}',
+        'author': s.author or None, 'description': s.description or None,
+        'tags': [t.name for t in s.tags], 'uploaded_by': s.owner.username if s.owner else None,
+        'version_min': s.version_min, 'version_max': s.version_max,
+        'source_url': s.source_url or None, 'video_url': s.video_url or None,
+        'format': s.file_format, 'file_name': s.file_name, 'file_size': s.file_size,
+        'size': [s.size_x, s.size_y, s.size_z], 'blocks': s.block_count,
+        'detected_min_version': s.detected_version,
+        'saved_with': (a.get('saved_with') or {}).get('version'),
+        'downloads': s.downloads,
+        'rating': round(s.rating_avg, 2) if s.rating_avg is not None else None, 'rating_count': s.rating_count,
+        'photos': [f'/photos/{p.stored}.webp' for p in s.photos],
+        'created_at': s.created_at.isoformat() + 'Z', 'updated_at': s.updated_at.isoformat() + 'Z',
+    }
+
+
+# ---------------------------------------------------------------- ratings & comments
+
+def can_rate(user: User | None, s: Schematic) -> bool:
+    """Any account may rate, except the one that uploaded it."""
+    return user is not None and s.owner_id != user.id
+
+
+def user_rating(db: Session, user: User | None, s: Schematic) -> int:
+    if user is None:
+        return 0
+    r = db.get(Rating, (s.id, user.id))
+    return r.stars if r else 0
+
+
+def rate(db: Session, user: User, s: Schematic, stars: int) -> None:
+    """Set (1-5) or clear (0) this user's rating, then refresh the schematic's average."""
+    r = db.get(Rating, (s.id, user.id))
+    if stars == 0:
+        if r is not None:
+            db.delete(r)
+    elif r is None:
+        db.add(Rating(schematic_id=s.id, user_id=user.id, stars=stars))
+    else:
+        r.stars = stars
+    db.flush()
+    refresh_rating(db, s)
+    db.commit()
+
+
+def refresh_rating(db: Session, s: Schematic) -> None:
+    """Recompute the schematic's stored average from its ratings."""
+    avg, n = db.execute(select(func.avg(Rating.stars), func.count()).where(Rating.schematic_id == s.id)).one()
+    s.rating_avg, s.rating_count = (float(avg) if n else None), int(n)
+
+
+def delete_user(db: Session, user: User) -> None:
+    """Remove an account. Their schematics and comments stay (without owner); their ratings go,
+    so the averages of what they rated are computed again."""
+    rated = db.scalars(select(Schematic).join(Rating).where(Rating.user_id == user.id)).all()
+    db.execute(Rating.__table__.delete().where(Rating.user_id == user.id))
+    db.delete(user)
+    db.flush()
+    for s in rated:
+        refresh_rating(db, s)
+    db.commit()
+
+
+def add_comment(db: Session, user: User, s: Schematic, body: str, parent_id: int | None = None) -> Comment | None:
+    body = re.sub(r'\n{3,}', '\n\n', (body or '').replace('\r\n', '\n')).strip()[:COMMENT_MAX]
+    if not body:
+        return None
+    if parent_id is not None:
+        parent = db.get(Comment, parent_id)
+        if parent is None or parent.schematic_id != s.id:
+            return None
+    c = Comment(schematic_id=s.id, user_id=user.id, body=body, parent_id=parent_id)
+    db.add(c)
+    db.commit()
+    return c
+
+
+def can_delete_comment(user: User | None, c: Comment) -> bool:
+    return user is not None and not c.deleted and (user.is_admin or c.user_id == user.id)
+
+
+def delete_comment(db: Session, c: Comment) -> None:
+    """With replies the comment is only blanked, so the thread keeps its place; without them it
+    goes, and so do blanked parents left with nothing under them."""
+    has_replies = db.scalar(select(func.count()).where(Comment.parent_id == c.id))
+    if has_replies:
+        c.deleted, c.body, c.user_id = True, '', None
+        db.commit()
+        return
+    parent_id = c.parent_id
+    db.delete(c)
+    db.flush()
+    while parent_id is not None:
+        p = db.get(Comment, parent_id)
+        if p is None or not p.deleted or db.scalar(select(func.count()).where(Comment.parent_id == p.id)):
+            break
+        parent_id = p.parent_id
+        db.delete(p)
+        db.flush()
+    db.commit()
+
+
+COMMENT_MAX_DEPTH = 6        # levels shown nested; deeper threads continue on their own view
+
+
+def comment_tree(comments: list[Comment]) -> tuple[list[Comment], dict[int, list[Comment]], dict[int, int], int]:
+    """Top-level comments, replies by parent id (both oldest first), how many replies hang below
+    each comment (all levels) and how many comments are not deleted."""
+    replies: dict[int, list[Comment]] = {}
+    top = []
+    ordered = sorted(comments, key=lambda c: (c.created_at, c.id))
+    for c in ordered:
+        (replies.setdefault(c.parent_id, []) if c.parent_id else top).append(c)
+    # a reply always comes after its parent: going backwards, each comment's total is complete
+    # before it is added to its parent's (no recursion: a chain of thousands of replies is fine)
+    below: dict[int, int] = {}
+    for c in reversed(ordered):
+        below.setdefault(c.id, 0)
+        if c.parent_id:
+            below[c.parent_id] = below.get(c.parent_id, 0) + (0 if c.deleted else 1) + below[c.id]
+    return top, replies, below, sum(1 for c in comments if not c.deleted)

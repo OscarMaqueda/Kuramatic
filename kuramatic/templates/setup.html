@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block title %}{{ t('setup.title') }} · {{ settings.site_name }}{% endblock %}
+{% block main_class %}wrap auth-wrap{% endblock %}
+{% block content %}
+<div class="panel auth-card">
+  <img class="auth-logo" src="{{ logo_url }}" width="56" height="56" alt="">
+  <h1>{{ t('setup.title') }}</h1>
+  <p class="muted">{{ t('setup.text') }}</p>
+  <form method="post" action="/setup" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    {% include 'partials/account_fields.html' %}
+    <button class="btn btn-accent btn-block" type="submit">{{ t('setup.create') }}</button>
+  </form>
+</div>
+{% endblock %}

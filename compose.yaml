@@ -1,0 +1,25 @@
+# Kuramatic: self-hosted vault for Minecraft schematics.
+#   mkdir data && docker compose up -d     then open http://SERVER:8098
+# Every setting is optional; see .env.example for the full list.
+services:
+  kuramatic:
+    image: kuramatic:latest
+    build: .
+    container_name: kuramatic
+    restart: unless-stopped
+    ports:
+      - "${KURAMATIC_PORT:-8098}:8000"
+    environment:
+      KURAMATIC_AUTH: "true"               # accounts and login (false = anyone can upload/edit: LAN only!)
+      KURAMATIC_REGISTRATION: "false"      # let visitors create their own account
+      KURAMATIC_PUBLIC: "false"            # let logged-out visitors browse and download
+      # KURAMATIC_ADMIN_USER: admin        # optional: create this admin at startup instead of the
+      # KURAMATIC_ADMIN_PASSWORD: change-me  #   first-run page
+      # KURAMATIC_SECURE_COOKIES: "true"   # when the site is only reached through HTTPS
+      # FORWARDED_ALLOW_IPS: 172.18.0.0/16 # behind a reverse proxy: its IP or Docker network (never "*"
+      #                                    #   while the port above is reachable without the proxy)
+      TZ: Europe/Madrid
+      # PUID: 1000                         # optional: run as this user/group instead of the owner
+      # PGID: 1000                         #   of ./data (its files are handed to them)
+    volumes:
+      - ./data:/data

@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% block title %}{{ t('nav.account') }} · {{ settings.site_name }}{% endblock %}
+{% block content %}
+<h1 class="page-title">{{ t('nav.account') }}</h1>
+<div class="cols-2">
+  <section class="panel">
+    <h2 class="panel-title">{{ t('account.profile') }}</h2>
+    <dl class="facts-list">
+      <div><dt>{{ t('auth.username') }}</dt><dd>{{ viewer.user.username }}</dd></div>
+      <div><dt>{{ t('account.role') }}</dt><dd>{{ t('account.admin') if viewer.user.is_admin else t('account.member') }}</dd></div>
+      <div><dt>{{ t('account.since') }}</dt><dd>{{ t.local(viewer.user.created_at) }}</dd></div>
+    </dl>
+  </section>
+  <section class="panel">
+    <h2 class="panel-title">{{ t('account.change_password') }}</h2>
+    {% if done == 'password' %}<div class="alert alert-ok" role="status"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><div>{{ t('account.password_changed') }}</div></div>{% endif %}
+    <form method="post" action="/account/password" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <div class="field {{ 'has-error' if errors.get('current') }}"><label for="cur">{{ t('account.current') }}</label>
+        <input id="cur" name="current" type="password" autocomplete="current-password" required>
+        {% if errors.get('current') %}<p class="field-error">{{ t(errors.current) }}</p>{% endif %}</div>
+      <div class="field {{ 'has-error' if errors.get('password') }}"><label for="p">{{ t('account.new') }}</label>
+        <input id="p" name="password" type="password" autocomplete="new-password" required minlength="8">
+        {% if errors.get('password') %}<p class="field-error">{{ t(errors.password) }}</p>{% endif %}</div>
+      <div class="field {{ 'has-error' if errors.get('confirm') }}"><label for="c">{{ t('auth.confirm') }}</label>
+        <input id="c" name="confirm" type="password" autocomplete="new-password" required minlength="8">
+        {% if errors.get('confirm') %}<p class="field-error">{{ t(errors.confirm) }}</p>{% endif %}</div>
+      <p class="hint">{{ t('account.logout_others') }}</p>
+      <button class="btn btn-accent" type="submit">{{ t('account.save') }}</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

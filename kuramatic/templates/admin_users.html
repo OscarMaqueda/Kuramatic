@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block title %}{{ t('nav.users') }} · {{ settings.site_name }}{% endblock %}
+{% block content %}
+<h1 class="page-title">{{ t('nav.users') }}</h1>
+{% if done %}<div class="alert {{ 'alert-error' if done == 'short' else 'alert-ok' }}" role="status"><svg class="ic" aria-hidden="true"><use href="#i-{{ 'alert' if done == 'short' else 'check' }}"/></svg><div>{{ t('admin.done_' ~ done) }}</div></div>{% endif %}
+<div class="cols-2 cols-wide">
+  <section class="panel">
+    <table class="table">
+      <thead><tr><th>{{ t('auth.username') }}</th><th>{{ t('account.role') }}</th><th class="num hide-sm">{{ t('admin.uploads') }}</th><th class="hide-sm">{{ t('admin.last_login') }}</th><th><span class="sr-only">{{ t('admin.actions') }}</span></th></tr></thead>
+      <tbody>
+      {% for u, n in rows %}
+        <tr>
+          <td><span class="avatar avatar-sm" aria-hidden="true">{{ u.username[:1]|upper }}</span> {{ u.username }}{% if viewer.user and u.id == viewer.user.id %} <span class="pill pill-sm">{{ t('admin.you') }}</span>{% endif %}</td>
+          <td>{{ t('account.admin') if u.is_admin else t('account.member') }}</td>
+          <td class="num hide-sm">{{ n }}</td>
+          <td class="muted hide-sm">{{ t.local(u.last_login_at, time=True) if u.last_login_at else '—' }}</td>
+          <td class="row-actions">
+            {% if not (viewer.user and u.id == viewer.user.id) %}
+            <details class="menu-inline" id="manage-{{ u.id }}">
+              <summary class="btn btn-ghost btn-sm">{{ t('admin.manage') }}</summary>
+              <div class="menu-inline-pop">
+                <form method="post" action="/admin/users/{{ u.id }}/role"><input type="hidden" name="csrf_token" value="{{ csrf }}">
+                  <button class="btn btn-ghost btn-sm" type="submit">{{ t('admin.make_member') if u.is_admin else t('admin.make_admin') }}</button></form>
+                <form method="post" action="/admin/users/{{ u.id }}/password" class="inline-form"><input type="hidden" name="csrf_token" value="{{ csrf }}">
+                  <input name="password" type="password" minlength="8" placeholder="{{ t('admin.new_password') }}" autocomplete="new-password" required aria-label="{{ t('admin.new_password') }}">
+                  <button class="btn btn-ghost btn-sm" type="submit">{{ t('admin.reset') }}</button></form>
+                <form method="post" action="/admin/users/{{ u.id }}/delete" data-confirm="{{ t('admin.delete_confirm', name=u.username) }}"><input type="hidden" name="csrf_token" value="{{ csrf }}">
+                  <button class="btn btn-ghost btn-sm btn-danger" type="submit"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-trash"/></svg>{{ t('admin.delete') }}</button></form>
+              </div>
+            </details>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <section class="panel">
+    <h2 class="panel-title">{{ t('admin.create') }}</h2>
+    <form method="post" action="/admin/users" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <div class="field {{ 'has-error' if errors.get('username') }}"><label for="nu">{{ t('auth.username') }}</label>
+        <input id="nu" name="username" value="{{ username }}" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_.\-]{3,32}" autocomplete="off">
+        {% if errors.get('username') %}<p class="field-error">{{ t(errors.username) }}</p>{% endif %}</div>
+      <div class="field {{ 'has-error' if errors.get('password') }}"><label for="np">{{ t('auth.password') }}</label>
+        <input id="np" name="password" type="password" required minlength="8" autocomplete="new-password">
+        {% if errors.get('password') %}<p class="field-error">{{ t(errors.password) }}</p>{% endif %}</div>
+      <label class="check"><input type="checkbox" name="admin" value="1"><span>{{ t('admin.is_admin') }}</span></label>
+      <button class="btn btn-accent" type="submit"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>{{ t('admin.create') }}</button>
+    </form>
+    <p class="hint">{{ t('admin.registration_' ~ ('on' if settings.registration else 'off')) }}</p>
+  </section>
+</div>
+{% endblock %}

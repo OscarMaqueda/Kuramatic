@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}{{ code }} · {{ settings.site_name }}{% endblock %}
+{% block content %}
+<div class="empty">
+  <p class="error-code mono">{{ code }}</p>
+  <h1>{{ t('error.http_' ~ code) if t('error.http_' ~ code) != 'error.http_' ~ code else t('error.http_other') }}</h1>
+  {% if code == 404 %}<p class="muted">{{ t('error.http_404_text') }}</p>{% endif %}
+  <a class="btn" href="/"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg>{{ t('error.go_home') }}</a>
+</div>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}{{ t('auth.login') }} · {{ settings.site_name }}{% endblock %}
+{% block main_class %}wrap auth-wrap{% endblock %}
+{% block content %}
+<div class="panel auth-card">
+  <img class="auth-logo" src="{{ logo_url }}" width="56" height="56" alt="">
+  <h1>{{ t('auth.login_title', site=settings.site_name) }}</h1>
+  {% if error %}<div class="alert alert-error" role="alert"><svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg><div>{{ t(error[0], **error[1]) }}</div></div>{% endif %}
+  <form method="post" action="/login" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <input type="hidden" name="next" value="{{ next }}">
+    <div class="field"><label for="u">{{ t('auth.username') }}</label>
+      <input id="u" name="username" value="{{ username }}" autocomplete="username" required autofocus></div>
+    <div class="field"><label for="p">{{ t('auth.password') }}</label>
+      <input id="p" name="password" type="password" autocomplete="current-password" required></div>
+    <button class="btn btn-accent btn-block" type="submit">{{ t('auth.login') }}</button>
+  </form>
+  {% if settings.registration %}<p class="muted center">{{ t('auth.no_account') }} <a class="link" href="/register">{{ t('auth.register') }}</a></p>{% endif %}
+</div>
+{% endblock %}

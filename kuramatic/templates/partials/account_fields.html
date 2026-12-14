@@ -1,0 +1,9 @@
+<div class="field {{ 'has-error' if errors.get('username') }}"><label for="u">{{ t('auth.username') }}</label>
+  <input id="u" name="username" value="{{ username }}" autocomplete="username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_.\-]{3,32}" autofocus>
+  {% if errors.get('username') %}<p class="field-error">{{ t(errors.username) }}</p>{% else %}<p class="hint">{{ t('auth.username_hint') }}</p>{% endif %}</div>
+<div class="field {{ 'has-error' if errors.get('password') }}"><label for="p">{{ t('auth.password') }}</label>
+  <input id="p" name="password" type="password" autocomplete="new-password" required minlength="8">
+  {% if errors.get('password') %}<p class="field-error">{{ t(errors.password) }}</p>{% else %}<p class="hint">{{ t('auth.password_hint') }}</p>{% endif %}</div>
+<div class="field {{ 'has-error' if errors.get('confirm') }}"><label for="c">{{ t('auth.confirm') }}</label>
+  <input id="c" name="confirm" type="password" autocomplete="new-password" required minlength="8">
+  {% if errors.get('confirm') %}<p class="field-error">{{ t(errors.confirm) }}</p>{% endif %}</div>

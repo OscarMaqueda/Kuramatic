@@ -1,0 +1,32 @@
+{% set cover = s.cover %}
+<article class="card">
+  <a class="card-media" href="/s/{{ s.id }}-{{ s.slug }}" tabindex="-1" aria-hidden="true">
+    {% if cover %}
+    <img src="/photos/{{ cover.stored }}-thumb.webp" alt="" loading="lazy" width="{{ cover.width }}" height="{{ cover.height }}">
+    {% else %}
+    {% set cols = palette_colours(s.analysis) %}
+    <div class="card-ph" style="--c1:{{ cols[0] }};--c2:{{ cols[1] if cols|length > 1 else cols[0] }};--c3:{{ cols[2] if cols|length > 2 else cols[0] }}">
+      <svg class="ph-cube" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M8 1l7 3.5L8 8 1 4.5z" fill="var(--c1)"/><path d="M1 4.5 8 8v7l-7-3.5z" fill="var(--c2)"/><path d="M15 4.5 8 8v7l7-3.5z" fill="var(--c3)"/>
+        <path d="M8 1l7 3.5L8 8 1 4.5zM1 4.5 8 8v7l-7-3.5zM15 4.5 8 8v7l7-3.5z" fill="url(#mi-px)" opacity=".6"/>
+      </svg>
+    </div>
+    {% endif %}
+    <span class="badge badge-format">{{ s.file_format }}</span>
+    {% set vl = version_label(s.version_min, s.version_max) %}
+    {% if vl %}<span class="badge badge-version">{{ vl }}</span>{% endif %}
+  </a>
+  <div class="card-body">
+    <h2 class="card-title"><a href="/s/{{ s.id }}-{{ s.slug }}">{{ s.name }}</a></h2>
+    <p class="card-meta">
+      {% if s.author %}<span class="truncate">{{ s.author }}</span>{% endif %}
+      <span class="mono">{{ s.size_x }}×{{ s.size_y }}×{{ s.size_z }}</span>
+      {% if s.rating_count %}<span class="card-rating" title="{{ t('rating.summary', avg=t.number(s.rating_avg|round(1)), n=t.number(s.rating_count)) }}"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-star"/></svg>{{ t.number(s.rating_avg|round(1)) }}</span>{% endif %}
+    </p>
+    {% if s.tags %}
+    <ul class="chips chips-sm">
+      {% for tg in s.tags[:3] %}<li><a class="chip" href="/?tag={{ tg.name|urlencode }}">{{ tg.name }}</a></li>{% endfor %}
+    </ul>
+    {% endif %}
+  </div>
+</article>

@@ -1,0 +1,79 @@
+{# Comment section of a schematic page. Rendered with the page, and again on its own after posting,
+   deleting or opening a thread (the page swaps it in place, see app.js). Every
+   comment with replies can be folded, and past max_depth levels a thread continues on its own
+   view ("Continue this thread") instead of squeezing the page. #}
+{% macro comment_form(parent=None) %}
+<form class="comment-form stack" method="post" action="/s/{{ s.id }}/comments" data-comment-form>
+  <input type="hidden" name="csrf_token" value="{{ csrf }}">
+  {% if parent %}<input type="hidden" name="parent_id" value="{{ parent.id }}">{% endif %}
+  {% if thread_root %}<input type="hidden" name="thread" value="{{ thread_root.id }}">{% endif %}
+  <label class="sr-only" for="comment-body-{{ parent.id if parent else 'new' }}">{{ t('comments.reply_to', name=parent.user.username) if parent and parent.user else t('comments.write') }}</label>
+  <textarea id="comment-body-{{ parent.id if parent else 'new' }}" name="body" rows="{{ 2 if parent else 3 }}" maxlength="{{ comment_max }}" required
+            placeholder="{{ t('comments.reply_to', name=parent.user.username) if parent and parent.user else (t('comments.reply') ~ '…' if parent else t('comments.write')) }}"></textarea>
+  <div class="comment-form-actions">
+    <button class="btn btn-accent btn-sm" type="submit">{{ t('comments.send_reply') if parent else t('comments.send') }}</button>
+    {% if parent %}<a class="btn btn-ghost btn-sm" href="/s/{{ s.id }}-{{ s.slug }}#c{{ parent.id }}" data-reply-cancel>{{ t('common.cancel') }}</a>{% endif %}
+  </div>
+</form>
+{% endmacro %}
+
+{% macro thread(items, depth=0) %}
+<ol class="comment-list">
+  {% for c in items %}
+  {% set kids = replies.get(c.id) or [] %}
+  {% set n_below = below.get(c.id, 0) %}
+  <li class="comment {{ 'is-deleted' if c.deleted }}" id="c{{ c.id }}">
+    <div class="comment-row">
+      <span class="avatar" aria-hidden="true">{{ (c.user.username[:1] if c.user else '·')|upper }}</span>
+      <div class="comment-body">
+        <p class="comment-meta">
+          {% if c.deleted %}<span class="muted">{{ t('comments.deleted') }}</span>
+          {% else %}<strong>{{ c.user.username if c.user else t('comments.deleted_user') }}</strong>{% endif %}
+          <span class="muted small comment-date">{{ t.local(c.created_at, time=True) }}</span>
+          {% if kids %}<button class="fold" type="button" data-collapse aria-expanded="true" title="{{ t('comments.fold') }}">
+            <span class="fold-open">{{ t('comments.fold') }}</span><span class="fold-shut">{{ t('comments.n_replies', n=n_below) if n_below != 1 else t('comments.one_reply') }}</span></button>{% endif %}</p>
+        <div class="comment-content">
+          {% if not c.deleted %}<p class="comment-text">{{ c.body }}</p>{% endif %}
+          <div class="comment-actions">
+            {% if viewer.user and not c.deleted %}
+            <a class="link-btn" href="/s/{{ s.id }}-{{ s.slug }}?reply={{ c.id }}#c{{ c.id }}" data-reply="{{ c.id }}" data-reply-name="{{ c.user.username if c.user }}"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-reply"/></svg>{{ t('comments.reply') }}</a>
+            {% endif %}
+            {% if can_delete_comment(viewer.user, c) %}
+            <form method="post" action="/s/{{ s.id }}/comments/{{ c.id }}/delete" data-confirm="{{ t('comments.delete_confirm') }}" data-comment-form>
+              <input type="hidden" name="csrf_token" value="{{ csrf }}">
+              {% if thread_root %}<input type="hidden" name="thread" value="{{ thread_root.id }}">{% endif %}
+              <button class="link-btn link-danger" type="submit"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-trash"/></svg>{{ t('comments.delete') }}</button>
+            </form>
+            {% endif %}
+          </div>
+          <div class="reply-slot" data-reply-slot="{{ c.id }}">{% if reply_to == c.id and viewer.user and not c.deleted %}{{ comment_form(c) }}{% endif %}</div>
+        </div>
+      </div>
+    </div>
+    {% if kids %}
+    <div class="replies">
+      <button class="thread-line" type="button" data-collapse aria-expanded="true" title="{{ t('comments.fold') }}"><span class="sr-only">{{ t('comments.fold') }}</span></button>
+      {% if depth + 1 < max_depth %}{{ thread(kids, depth + 1) }}
+      {% else %}
+      <a class="continue-thread" href="/s/{{ s.id }}-{{ s.slug }}?thread={{ c.id }}#comments" data-thread="/s/{{ s.id }}/comments?thread={{ c.id }}">{{ t('comments.continue', n=n_below) if n_below != 1 else t('comments.continue_one') }} <svg class="ic ic-sm" aria-hidden="true"><use href="#i-right"/></svg></a>
+      {% endif %}
+    </div>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ol>
+{% endmacro %}
+
+<section class="panel comments" id="comments" data-comments data-reply-to="{{ t('comments.reply_to', name='{name}') }}" {% if thread_root %}data-thread-root="{{ thread_root.id }}"{% endif %}>
+  <h2 class="comments-title">{{ t('comments.title') }} <span class="chip-n">{{ comment_count }}</span></h2>
+  {% if thread_root %}
+  <a class="link-btn back-to-all" href="/s/{{ s.id }}-{{ s.slug }}#comments" data-thread="/s/{{ s.id }}/comments"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-left"/></svg>{{ t('comments.all') }}</a>
+  {{ thread([thread_root]) }}
+  {% else %}
+  {% if viewer.user %}{{ comment_form() }}
+  {% else %}<p><a class="link" href="/login?next={{ ('/s/' ~ s.id ~ '-' ~ s.slug ~ '#comments')|urlencode }}">{{ t('comments.login') }}</a></p>{% endif %}
+  {% if top_comments %}{{ thread(top_comments) }}
+  {% else %}<p class="muted">{{ t('comments.none') }}</p>{% endif %}
+  {% endif %}
+  {% if viewer.user %}<template id="reply-template">{{ comment_form({'id': 0, 'user': None}) }}</template>{% endif %}
+</section>

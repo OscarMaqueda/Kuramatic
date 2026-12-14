@@ -1,0 +1,184 @@
+{% extends 'base.html' %}
+{% block title %}{{ t('form.edit_title', name=s.name) if s else t('form.upload_title') }} · {{ settings.site_name }}{% endblock %}
+{% block head %}
+<script type="module" src="/static/js/viewer.js?v={{ version }}"></script>
+<script src="/static/js/form.js?v={{ version }}" defer></script>
+{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{{ '/s/' ~ s.id ~ '-' ~ s.slug if s else '/' }}"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg>{{ t('common.back') }}</a></nav>
+<h1 class="page-title">{{ t('form.edit_title', name=s.name) if s else t('form.upload_title') }}</h1>
+<p class="muted required-note"><span class="req" aria-hidden="true">*</span> {{ t('form.required_note') }}</p>
+
+{% if errors %}
+<div class="alert alert-error" role="alert">
+  <svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg>
+  <div>{{ t('form.has_errors') }}{% if photos_lost is not defined %} <span data-photos-again>{{ t('form.photos_again') }}</span>{% endif %}</div>
+</div>
+{% endif %}
+
+<form class="edit-form" method="post" enctype="multipart/form-data" action="{{ '/s/' ~ s.id ~ '/edit' if s else '/upload' }}"
+      data-upload-form data-max-mb="{{ max_upload_mb }}" data-max-photos="{{ max_photos }}" data-max-photo-mb="{{ max_photo_mb }}"
+      data-msg-too-big="{{ t('error.too_big') }}" data-msg-analyzing="{{ t('form.analyzing') }}" data-msg-failed="{{ t('error.bad_schematic') }}"
+      data-msg-photo-big="{{ t('form.photo_too_big', mb=max_photo_mb) }}" data-msg-max-photos="{{ t('form.max_photos', n=max_photos) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf }}">
+  <input type="hidden" name="token" value="{{ token }}" data-token>
+
+  <div class="form-grid">
+    <div class="form-side">
+    <section class="panel form-file">
+      <h2 class="panel-title"><span class="step">1</span>{{ t('form.file') }}{% if not s %} <span class="req" aria-hidden="true">*</span>{% endif %}</h2>
+      {% if s %}
+      <p class="current-file"><svg class="ic" aria-hidden="true"><use href="#i-cube"/></svg>
+        <span class="truncate">{{ s.file_name }}</span><span class="muted">{{ s.file_size|filesize(t) }}</span></p>
+      {% endif %}
+      <label class="dropzone {{ 'is-error' if errors.get('file') }}" data-dropzone="file">
+        <input type="file" name="file" accept=".litematic,.schem,.schematic,.nbt" data-file-input>
+        <svg class="ic ic-lg" aria-hidden="true"><use href="#i-upload"/></svg>
+        <strong>{{ t('form.replace_file') if s else t('form.drop_file') }}</strong>
+        <span class="muted">.litematic · .schem · .schematic · .nbt — {{ t('form.max_mb', mb=max_upload_mb) }}</span>
+      </label>
+      {% if errors.get('file') %}<p class="field-error">{{ t(errors.file, mods=errors.get('file_detail', '')) }}</p>{% endif %}
+      <div class="analysis" data-analysis {{ 'hidden' if not pending }}>
+        {% if pending %}{% set info = pending.info %}
+        <p class="analysis-ok"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>
+          <span class="truncate">{{ pending.filename }}</span></p>
+        <dl class="facts-list compact">
+          <div><dt>{{ t('detail.format') }}</dt><dd>.{{ info.format }}</dd></div>
+          <div><dt>{{ t('detail.size') }}</dt><dd class="mono">{{ info.size|join(' × ') }}</dd></div>
+          <div><dt>{{ t('detail.blocks') }}</dt><dd>{{ t.number(info.blocks) }}</dd></div>
+          {% if info.min_version.version %}<div><dt>{{ t('form.detected_min') }}</dt><dd>{{ info.min_version.version }}</dd></div>{% endif %}
+        </dl>
+        {% endif %}
+      </div>
+      <div class="analysis-view" data-analysis-view hidden></div>
+    </section>
+
+    <section class="panel form-photos">
+      <h2 class="panel-title"><span class="step">3</span>{{ t('form.photos') }} <span class="req" aria-hidden="true">*</span></h2>
+      {% if errors.get('photos') %}<p class="field-error" role="alert">{{ t(errors.photos) }}</p>{% endif %}
+      <p class="hint photo-hint">{{ t('form.photos_order') }}</p>
+      <ul class="photo-grid" data-photo-grid data-max="{{ max_photos }}" data-msg-last="{{ t('form.last_photo') }}">
+        {% for p in (s.photos if s else []) %}
+        <li class="photo-item {{ 'is-cover' if loop.first }}" draggable="true" data-key="e:{{ p.id }}">
+          <img src="/photos/{{ p.stored }}-thumb.webp" alt="">
+          <span class="badge badge-cover">{{ t('form.cover') }}</span>
+          <span class="photo-actions">
+            <button class="photo-btn" type="button" data-photo-cover title="{{ t('form.make_cover') }}" aria-label="{{ t('form.make_cover') }}"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg></button>
+            <label class="photo-btn photo-btn-del" title="{{ t('form.remove') }}"><input type="checkbox" name="photo_delete" value="{{ p.id }}" data-photo-delete><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg><span class="sr-only">{{ t('form.remove') }}</span></label>
+          </span>
+          <span class="photo-removed" aria-hidden="true">{{ t('form.will_remove') }}</span>
+        </li>
+        {% endfor %}
+        <li class="photo-add">
+          <label class="dropzone dropzone-tile {{ 'is-error' if errors.get('photos') }}" data-dropzone="photos">
+            <input type="file" name="photos" accept="image/png,image/jpeg,image/webp,image/gif" multiple data-photos-input>
+            <svg class="ic ic-lg" aria-hidden="true"><use href="#i-plus"/></svg>
+            <strong>{{ t('form.add_photos') }}</strong>
+            <span class="muted small" data-photos-help>{{ t('form.photos_help', n=max_photos, mb=max_photo_mb) }}</span>
+          </label>
+        </li>
+      </ul>
+      <input type="hidden" name="photo_order" value="{% if s %}{% for p in s.photos %}e:{{ p.id }}{{ ',' if not loop.last }}{% endfor %}{% endif %}" data-photo-order>
+      <label class="check" data-thumbnail-option {{ 'hidden' if not (pending and pending.get('thumbnail')) }}>
+        <input type="checkbox" name="use_thumbnail" value="1" checked>
+        <span>{{ t('form.use_thumbnail') }}</span>
+      </label>
+      <p class="hint" data-capture-hint hidden>{{ t('form.capture_hint') }}</p>
+    </section>
+    </div>
+    <section class="panel form-details">
+      <h2 class="panel-title"><span class="step">2</span>{{ t('form.details') }}</h2>
+      <div class="field {{ 'has-error' if errors.get('name') }}">
+        <label for="f-name">{{ t('form.name') }} <span class="req" aria-hidden="true">*</span></label>
+        <input id="f-name" name="name" value="{{ f.name }}" maxlength="120" required data-auto="name">
+        {% if errors.get('name') %}<p class="field-error">{{ t(errors.name) }}</p>{% endif %}
+      </div>
+      <div class="field-row">
+        <div class="field {{ 'has-error' if errors.get('version_min') }}">
+          <label for="f-vmin">{{ t('form.version_min') }} <span class="req" aria-hidden="true">*</span></label>
+          <input id="f-vmin" name="version_min" value="{{ f.version_min }}" list="mc-versions" placeholder="1.21.4" inputmode="decimal" required data-auto="version_min">
+          {% if errors.get('version_min') %}<p class="field-error">{{ t(errors.version_min) }}</p>{% endif %}
+        </div>
+        <div class="field {{ 'has-error' if errors.get('version_max') }}">
+          <label for="f-vmax">{{ t('form.version_max') }}</label>
+          <input id="f-vmax" name="version_max" value="{{ f.version_max }}" list="mc-versions" placeholder="{{ t('form.version_max_ph') }}" inputmode="decimal" data-auto="version_max">
+          {% if errors.get('version_max') %}<p class="field-error">{{ t(errors.version_max) }}</p>{% endif %}
+        </div>
+      </div>
+      <p class="hint" data-version-hint hidden></p>
+      <datalist id="mc-versions">{% for v in versions %}<option value="{{ v }}">{% endfor %}</datalist>
+      <div class="field">
+        <label for="f-author">{{ t('form.author') }}</label>
+        <input id="f-author" name="author" value="{{ f.author }}" maxlength="120" data-auto="author">
+      </div>
+      <div class="field">
+        <label for="f-tags">{{ t('form.tags') }}</label>
+        <div class="chip-input" data-chip-input>
+          <ul class="chips"></ul>
+          <input id="f-tags" type="text" list="all-tags" placeholder="{{ t('form.tags_ph') }}" autocomplete="off">
+          <input type="hidden" name="tags" value="{{ f.tags|join(', ') }}">
+        </div>
+        <datalist id="all-tags">{% for tg in all_tags %}<option value="{{ tg }}">{% endfor %}</datalist>
+      </div>
+      <div class="field">
+        <label for="f-desc">{{ t('form.description') }}</label>
+        <div class="md-editor" data-md data-text="{{ t('md.text') }}" data-url="{{ t('md.url') }}" data-empty="{{ t('md.nothing') }}">
+          <div class="md-bar" role="toolbar" aria-label="{{ t('md.toolbar') }}">
+            <div class="md-tabs">
+              <button type="button" data-md-tab="write" aria-pressed="true">{{ t('md.write') }}</button>
+              <button type="button" data-md-tab="preview" aria-pressed="false">{{ t('md.preview') }}</button>
+            </div>
+            <div class="md-tools">
+              {% for cmd, icon in [('bold', 'bold'), ('italic', 'italic'), ('strike', 'strike'), ('heading', 'heading'), ('list', 'list'), ('olist', 'olist'), ('quote', 'quote'), ('code', 'code'), ('link', 'chain')] %}
+              <button type="button" data-md-cmd="{{ cmd }}" title="{{ t('md.' ~ cmd) }}" aria-label="{{ t('md.' ~ cmd) }}"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-{{ icon }}"/></svg></button>
+              {% endfor %}
+            </div>
+          </div>
+          <textarea id="f-desc" name="description" rows="7" maxlength="20000" placeholder="{{ t('form.description_ph') }}" data-auto="description">{{ f.description }}</textarea>
+          <div class="md-preview prose" hidden></div>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field {{ 'has-error' if errors.get('source_url') }}">
+          <label for="f-source">{{ t('form.source') }}</label>
+          <input id="f-source" name="source_url" type="url" value="{{ f.source_url }}" placeholder="https://…" maxlength="500">
+          {% if errors.get('source_url') %}<p class="field-error">{{ t(errors.source_url) }}</p>{% endif %}
+        </div>
+        <div class="field {{ 'has-error' if errors.get('video_url') }}">
+          <label for="f-video">{{ t('form.video') }}</label>
+          <input id="f-video" name="video_url" type="url" value="{{ f.video_url }}" placeholder="https://youtu.be/…" maxlength="500">
+          {% if errors.get('video_url') %}<p class="field-error">{{ t(errors.video_url) }}</p>{% endif %}
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="form-actions">
+    <a class="btn btn-ghost" href="{{ '/s/' ~ s.id ~ '-' ~ s.slug if s else '/' }}">{{ t('common.cancel') }}</a>
+    <button class="btn btn-accent btn-lg" type="submit" data-submit>
+      <svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>{{ t('form.save') if s else t('form.publish') }}
+    </button>
+  </div>
+</form>
+
+<template id="viewer-template">{% with src='', capture=true %}{% include 'partials/viewer.html' %}{% endwith %}</template>
+<template id="analysis-template">
+  <p class="analysis-ok"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span class="truncate" data-a="filename"></span></p>
+  <dl class="facts-list compact">
+    <div><dt>{{ t('detail.format') }}</dt><dd data-a="format"></dd></div>
+    <div><dt>{{ t('detail.size') }}</dt><dd class="mono" data-a="size"></dd></div>
+    <div><dt>{{ t('detail.blocks') }}</dt><dd data-a="blocks"></dd></div>
+    <div data-a-row="saved"><dt>{{ t('detail.saved_with') }}</dt><dd data-a="saved"></dd></div>
+    <div data-a-row="min"><dt>{{ t('form.detected_min') }}</dt><dd data-a="min"></dd></div>
+  </dl>
+  <p class="hint" data-a="why"></p>
+</template>
+<script type="application/json" id="form-i18n">{{ {
+  'saved_exact': t('form.js_saved'), 'snapshot_after': t('detail.snapshot_after', v='{v}'),
+  'because': t('form.js_because'), 'from_name': t('form.js_from_name'), 'use': t('form.js_use'),
+  'remove': t('form.remove'), 'cover': t('form.cover'), 'none': t('form.js_none'),
+  'make_cover': t('form.make_cover'), 'new_photo': t('form.new_photo'), 'will_remove': t('form.will_remove'),
+  'pre_flattening': t('detail.pre_flattening'), 'captured': t('form.js_captured'),
+  'capture_file': t('form.capture_file')
+}|tojson }}</script>
+{% endblock %}

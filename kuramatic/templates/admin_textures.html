@@ -1,0 +1,118 @@
+{% extends 'base.html' %}
+{% block title %}{{ t('assets.title') }} · {{ settings.site_name }}{% endblock %}
+{% block content %}
+<div class="tex-page">
+  <h1 class="page-title">{{ t('assets.title') }}</h1>
+  <p class="tex-intro muted">{{ t('assets.intro') }}</p>
+
+  <div data-tex-part="alerts">
+  {% if done %}<div class="alert alert-ok" role="status"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><div>{{ t('assets.done_' ~ done) }}</div></div>{% endif %}
+  {% if error %}<div class="alert alert-error" role="alert"><svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg><div>{{ t(error) }}</div></div>{% endif %}
+  </div>
+
+  <section class="panel tex-status {{ 'is-on' if status_info }}" data-tex-part="status">
+    <svg class="ic ic-lg" aria-hidden="true"><use href="#i-{{ 'check' if status_info else 'texture' }}"/></svg>
+    <div class="tex-status-text">
+      {% if status_info %}
+      <strong>{{ t('assets.installed', v=status_info.version or '?') }}</strong>
+      <span class="muted small">{{ t('assets.installed_meta', date=t.local(status_info.imported), size=status_info.size|filesize(t), files=t.number(status_info.files)) }} · {{ t('assets.source_' ~ status_info.source) }}</span>
+      {% else %}
+      <strong>{{ t('assets.none') }}</strong>
+      <span class="muted small">{{ t('assets.none_hint') }}</span>
+      {% endif %}
+    </div>
+    {% if status_info %}
+    <form method="post" action="/admin/textures/remove" data-confirm="{{ t('assets.remove_confirm') }}" data-part-form="removed">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <input type="hidden" name="welcome" value="{{ '1' if welcome }}">
+      <button class="btn btn-ghost btn-sm" type="submit"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-trash"/></svg>{{ t('assets.remove') }}</button>
+    </form>
+    {% endif %}
+  </section>
+
+  <div class="cols-2 tex-options">
+    <section class="panel">
+      <h2 class="panel-title"><span class="step">1</span>{{ t('assets.upload_title') }}</h2>
+      <p class="muted small">{{ t('assets.upload_text') }}</p>
+      <ul class="tex-paths small">
+        <li><span>Windows</span><code>%APPDATA%\.minecraft\versions\&lt;{{ t('assets.version_word') }}&gt;\</code></li>
+        <li><span>Linux</span><code>~/.minecraft/versions/&lt;{{ t('assets.version_word') }}&gt;/</code></li>
+        <li><span>macOS</span><code>~/Library/Application Support/minecraft/versions/&lt;{{ t('assets.version_word') }}&gt;/</code></li>
+      </ul>
+      <form method="post" action="/admin/textures/upload" enctype="multipart/form-data" class="stack" data-jar-form data-busy="{{ t('assets.importing') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+        <input type="hidden" name="welcome" value="{{ '1' if welcome }}">
+        <label class="dropzone dropzone-sm" data-jar-zone>
+          <input type="file" name="jar" accept=".jar,application/java-archive,application/zip" required>
+          <svg class="ic ic-lg" aria-hidden="true"><use href="#i-upload"/></svg>
+          <strong data-jar-name>{{ t('assets.choose_jar') }}</strong>
+          <span class="muted">{{ t('assets.choose_hint') }}</span>
+        </label>
+        <button class="btn btn-accent" type="submit">{{ t('assets.import') }}</button>
+      </form>
+    </section>
+
+    <section class="panel">
+      <h2 class="panel-title"><span class="step">2</span>{{ t('assets.download_title') }}</h2>
+      <p class="muted small">{{ t('assets.download_text') }}</p>
+      <form method="post" action="/admin/textures/download" class="stack" data-job-form="textures">
+        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+        <input type="hidden" name="welcome" value="{{ '1' if welcome }}">
+        <label class="check"><input type="checkbox" name="eula" value="1" required>
+          <span>{{ t('assets.eula_accept') }} <a class="link" href="{{ eula_url }}" target="_blank" rel="noopener noreferrer">{{ t('assets.eula_link') }}</a></span></label>
+        <button class="btn" type="submit" {{ 'disabled' if job.state == 'running' }}><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>{{ t('assets.download') }}</button>
+      </form>
+      <div class="tex-progress" data-job="textures" data-state="{{ job.state }}" data-welcome="{{ '1' if welcome }}"
+           data-msg-manifest="{{ t('assets.step_manifest') }}" data-msg-download="{{ t('assets.step_download') }}"
+           data-msg-import="{{ t('assets.step_import') }}" data-msg-lang="{{ t('assets.step_lang') }}" {{ 'hidden' if not (job.state == 'running' and job.kind == 'textures') }}>
+        <div class="bar"><span data-bar></span></div>
+        <span class="small muted" data-job-text></span>
+      </div>
+      <p class="field-error" data-job-error="textures" {{ 'hidden' if not (job.state == 'error' and job.kind == 'textures') }}>{{ t(job.error) if job.state == 'error' and job.kind == 'textures' }}</p>
+    </section>
+  </div>
+
+  <p class="hint tex-note">{{ t('assets.note') }}</p>
+
+  <section class="panel tex-names" data-tex-part="names">
+    <h2 class="panel-title"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg>{{ t('assets.names_title') }}</h2>
+    <p class="muted small">{{ t('assets.names_text') }}</p>
+    <ul class="lang-list">
+      {% for label, ok in name_langs %}
+      <li class="lang-state {{ 'ok' if ok else 'missing' }}"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-{{ 'check' if ok else 'x' }}"/></svg>{{ label }}</li>
+      {% endfor %}
+    </ul>
+    <div class="tex-names-actions">
+      {% if names_missing %}
+      <form method="post" action="/admin/textures/names" data-job-form="names">
+        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+        <input type="hidden" name="welcome" value="{{ '1' if welcome }}">
+        <button class="btn" type="submit" {{ 'disabled' if job.state == 'running' }}><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>{{ t('assets.names_download') }}</button>
+      </form>
+      {% endif %}
+      {% if names_any %}
+      <form method="post" action="/admin/textures/names/remove" data-confirm="{{ t('assets.names_remove_confirm') }}" data-part-form="names_removed">
+        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+        <input type="hidden" name="welcome" value="{{ '1' if welcome }}">
+        <button class="btn btn-ghost" type="submit"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-trash"/></svg>{{ t('assets.remove') }}</button>
+      </form>
+      {% endif %}
+    </div>
+    {% if names_missing %}
+    <div class="tex-progress" data-job="names" data-state="{{ job.state }}" data-welcome="{{ '1' if welcome }}"
+           data-msg-manifest="{{ t('assets.step_manifest') }}" data-msg-download="{{ t('assets.step_download') }}"
+           data-msg-import="{{ t('assets.step_import') }}" data-msg-lang="{{ t('assets.step_lang') }}" {{ 'hidden' if not (job.state == 'running' and job.kind == 'names') }}>
+      <div class="bar"><span data-bar></span></div>
+      <span class="small muted" data-job-text></span>
+    </div>
+    <p class="field-error" data-job-error="names" {{ 'hidden' if not (job.state == 'error' and job.kind == 'names') }}>{{ t(job.error) if job.state == 'error' and job.kind == 'names' }}</p>
+    {% endif %}
+  </section>
+
+
+  <div class="tex-next" data-tex-part="next">
+    {% if welcome %}<a class="btn {{ 'btn-accent' if status_info else 'btn-ghost' }}" href="/">{{ t('assets.continue') if status_info else t('assets.skip') }}</a>{% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/js/textures.js?v={{ version }}" defer></script>{% endblock %}

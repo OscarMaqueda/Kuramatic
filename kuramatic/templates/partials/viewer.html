@@ -1,0 +1,28 @@
+<div class="viewer" data-viewer="{{ src }}" data-msg-error="{{ t('viewer.error') }}" data-msg-webgl="{{ t('viewer.no_webgl') }}">
+  <canvas aria-label="{{ t('viewer.label') }}"></canvas>
+  <div class="viewer-loading"><span class="spinner" aria-hidden="true"></span>{{ t('viewer.loading') }}</div>
+  <div class="viewer-bar">
+    <button class="vbtn" type="button" data-v="reset" title="{{ t('viewer.reset') }}"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg></button>
+    <button class="vbtn" type="button" data-v="spin" title="{{ t('viewer.spin') }}" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-rotate"/></svg></button>
+    <button class="vbtn fine-pointer" type="button" data-v="fly" title="{{ t('viewer.fly') }}" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-fly"/></svg></button>
+    <label class="vlayers" title="{{ t('viewer.layers') }}">
+      <svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg>
+      <input type="range" min="0" max="1" value="1" step="1" data-v="layer" aria-label="{{ t('viewer.layers') }}">
+      <output class="mono" data-v="layer-out"></output>
+    </label>
+    {% if capture %}<button class="vbtn" type="button" data-v="capture" title="{{ t('viewer.capture') }}"><svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg><span class="hide-sm">{{ t('viewer.capture_short') }}</span></button>{% endif %}
+    <button class="vbtn fine-pointer" type="button" data-v="help" title="{{ t('viewer.help') }}"><svg class="ic" aria-hidden="true"><use href="#i-keyboard"/></svg></button>
+    <button class="vbtn" type="button" data-v="full" title="{{ t('viewer.fullscreen') }}"><svg class="ic" aria-hidden="true"><use href="#i-expand"/></svg></button>
+  </div>
+  <div class="viewer-help" hidden>
+    <dl>
+      <div><dt>{{ t('viewer.k_rotate') }}</dt><dd>{{ t('viewer.k_rotate_how') }}</dd></div>
+      <div><dt>{{ t('viewer.k_pan') }}</dt><dd>{{ t('viewer.k_pan_how') }}</dd></div>
+      <div><dt>{{ t('viewer.k_zoom') }}</dt><dd>{{ t('viewer.k_zoom_how') }}</dd></div>
+      <div><dt>{{ t('viewer.k_move') }}</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · <kbd>{{ t('viewer.k_space') }}</kbd> {{ t('viewer.k_up') }} · <kbd>{{ t('viewer.k_shift') }}</kbd> {{ t('viewer.k_down') }} · <kbd>Ctrl</kbd> {{ t('viewer.k_fast') }}</dd></div>
+      <div><dt>{{ t('viewer.k_fly') }}</dt><dd><kbd>F</kbd> {{ t('viewer.k_fly_how') }}</dd></div>
+      <div><dt>{{ t('viewer.k_focus') }}</dt><dd>{{ t('viewer.k_focus_how') }}</dd></div>
+    </dl>
+  </div>
+  <p class="viewer-hint">{{ t('viewer.hint') }}</p>
+</div>

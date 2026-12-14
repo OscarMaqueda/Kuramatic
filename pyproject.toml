@@ -1,0 +1,24 @@
+[project]
+name = "kuramatic"
+version = "0.1.0"
+description = "Self-hosted vault for Minecraft schematics (.litematic, .schem, .schematic, .nbt)"
+readme = "README.md"
+requires-python = ">=3.12"
+dynamic = ["dependencies"]
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+
+[tool.setuptools.packages.find]
+include = ["kuramatic*"]
+
+[tool.setuptools.package-data]
+kuramatic = ["data/*", "locales/*.json", "templates/**/*.html", "static/**/*", "migrations/**/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning:starlette.*"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
