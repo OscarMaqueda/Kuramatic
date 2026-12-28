@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 from sqlalchemy import Select, and_, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from . import images, storage, versions
+from . import images, models, storage, versions
 from .models import Comment, Photo, Rating, Schematic, Tag, User, schematic_tags
 
 PAGE_SIZE = 24
@@ -114,6 +114,7 @@ def _upsert(db: Session, model, names: list[str]):
 
 
 def apply_fields(db: Session, s: Schematic, f: Fields) -> None:
+    s.updated_at = models.utcnow()
     s.name, s.slug = f.name, slugify(f.name)
     s.description, s.author = f.description, f.author
     s.source_url, s.video_url = f.source_url, f.video_url

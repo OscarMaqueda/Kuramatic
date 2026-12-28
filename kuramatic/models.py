@@ -59,7 +59,8 @@ class Schematic(Base):
     version_max_key: Mapped[int | None] = mapped_column(Integer, nullable=True)
     owner_id: Mapped[int | None] = mapped_column(ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+    # set by services.apply_fields(): downloads and ratings also change the row, and they are not edits
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     downloads: Mapped[int] = mapped_column(Integer, default=0)
     # kept up to date by services.rate(): sorting by rating needs them in the row
     rating_avg: Mapped[float | None] = mapped_column(Float, nullable=True, index=True)
