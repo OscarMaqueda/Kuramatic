@@ -43,13 +43,14 @@ def slugify(text: str) -> str:
 
 
 def clean_list(raw: str | list[str] | None, max_items: int = 20, max_len: int = 40) -> list[str]:
-    """'farm, Redstone,farm ' -> ['farm', 'Redstone'] (deduplicated case-insensitively)."""
+    """'farm, Redstone,farm , farm / bone' -> ['farm', 'Redstone', 'farm/bone'] (deduplicated case-insensitively)."""
     if raw is None:
         return []
     parts = raw if isinstance(raw, list) else re.split(r'[,\n]', raw)
     out, seen = [], set()
     for p in parts:
-        p = re.sub(r'\s+', ' ', str(p)).strip().lstrip('#')[:max_len]
+        p = re.sub(r'\s+', ' ', str(p)).strip().lstrip('#')
+        p = '/'.join(x.strip() for x in p.split('/') if x.strip())[:max_len].rstrip('/ ')
         if p and fold(p) not in seen:
             seen.add(fold(p))
             out.append(p)
@@ -238,7 +239,7 @@ def clean_tag_filters(raw: list[str]) -> list[str]:
 @dataclass
 class Query:
     q: str = ''
-    tags: list[str] = field(default_factory=list)       # all of them (each one narrows the results)
+    tags: list[str] = field(default_factory=list)       # all of them (each one narrows the results), with their sub-tags
     version: str = ''
     format: str = ''
     sort: str = 'new'
@@ -250,7 +251,8 @@ class Query:
             stmt = stmt.where(Schematic.search_text.contains(term, autoescape=True))
         for tag in self.tags[:MAX_TAG_FILTERS]:
             stmt = stmt.where(Schematic.id.in_(
-                select(schematic_tags.c.schematic_id).join(Tag).where(func.lower(Tag.name) == tag.lower())))
+                select(schematic_tags.c.schematic_id).join(Tag)
+                .where(or_(Tag.name == tag, Tag.name.startswith(tag + '/', autoescape=True)))))
         if self.format in FORMATS:
             stmt = stmt.where(Schematic.file_format == self.format)
         k = versions.key(self.version)
@@ -271,11 +273,30 @@ def search(db: Session, query: Query) -> tuple[list[Schematic], int]:
     return list(rows), total
 
 
-def popular_tags(db: Session, limit: int = 30) -> list[tuple[str, int]]:
-    rows = db.execute(select(Tag.name, func.count(schematic_tags.c.schematic_id).label('n'))
-                      .join(schematic_tags).group_by(Tag.id).order_by(func.count().desc(), Tag.name)
-                      .limit(limit)).all()
-    return [(r[0], r[1]) for r in rows]
+def tag_path(name: str) -> list[str]:
+    """'farm/bone' -> ['farm', 'farm/bone']: the tags it is inside of, and itself."""
+    parts = name.split('/')
+    return ['/'.join(parts[:i]) for i in range(1, len(parts) + 1)]
+
+
+def tag_inside(name: str, parent: str) -> bool:
+    """Whether a tag is `parent` or one of its sub-tags."""
+    return (name.lower() + '/').startswith(parent.lower() + '/')
+
+
+def tag_bars(db: Session, chosen: list[str], limit: int = 30) -> list[tuple[str, list[tuple[str, int]]]]:
+    """(parent, its most used tags with how many schematics each has): first the top level (parent ''),
+    then what is inside each chosen tag. A tag counts the schematics of its sub-tags too."""
+    found: dict[str, tuple[str, set[int]]] = {}
+    for name, sid in db.execute(select(Tag.name, schematic_tags.c.schematic_id).join(schematic_tags).order_by(Tag.name)):
+        for path in tag_path(name):
+            found.setdefault(path.lower(), (path, set()))[1].add(sid)
+    bars = []
+    for parent in dict.fromkeys(['', *(p.lower() for t in chosen for p in tag_path(t))]):
+        inside = [(path, len(sids)) for key, (path, sids) in found.items() if key.rpartition('/')[0] == parent]
+        if inside:
+            bars.append((found[parent][0] if parent else '', sorted(inside, key=lambda x: (-x[1], x[0].lower()))[:limit]))
+    return bars
 
 
 def all_tags(db: Session) -> list[str]:

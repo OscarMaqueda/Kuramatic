@@ -25,7 +25,7 @@
   const ours = url => url.origin === location.origin && !SKIP.test(url.pathname);
   history.scrollRestoration = 'manual';
   let shownPath = location.pathname + location.search;
-  let tagScroll = 0;                         // where the tag bar was left: every page brings a new one
+  const tagScroll = {};                      // where each tag bar was left: every page brings new ones
 
   const bar = document.createElement('div');
   bar.className = 'nav-progress';
@@ -601,10 +601,11 @@
     $$('form[data-autosubmit] select').forEach(s => s.addEventListener('change', () => s.form.requestSubmit()));
     customSelects();
 
-    // the tag bar moves by dragging it with the mouse, as touch screens already do on their own
+    // the tag bars move by dragging it with the mouse, as touch screens already do on their own
     $$('[data-drag-scroll]').forEach(box => {
-      box.scrollLeft = tagScroll;
-      box.addEventListener('scroll', () => { tagScroll = box.scrollLeft; }, { passive: true });
+      const bar = box.dataset.dragScroll;
+      box.scrollLeft = tagScroll[bar] || 0;
+      box.addEventListener('scroll', () => { tagScroll[bar] = box.scrollLeft; }, { passive: true });
       let from = null, dragged = false;
       box.addEventListener('pointerdown', e => {
         dragged = false;

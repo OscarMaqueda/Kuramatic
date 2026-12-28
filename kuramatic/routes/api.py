@@ -20,7 +20,7 @@ def list_schematics(q: str = '', tag: list[str] = Param(default=[]), version: st
                     sort: str = 'new', page: int = 1, viewer: Viewer = Depends(require_view),
                     db: Session = Depends(get_db)):
     """Search the vault. `version` keeps schematics that work in that Minecraft version; `tag` can be
-    repeated (?tag=a&tag=b) and keeps the schematics that have all of them."""
+    repeated (?tag=a&tag=b) and keeps the schematics that have all of them. A tag includes its sub-tags: `farm` also finds `farm/bone`."""
     query = Query(q=q[:100], tags=clean_tag_filters(tag), version=version[:16], format=format if format in FORMATS else '',
                   sort=sort if sort in SORTS else 'new', page=max(1, min(page, 10_000)))
     rows, total = search(db, query)

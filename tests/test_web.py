@@ -234,6 +234,37 @@ def test_search_filters(make_client):
     assert page.count('aria-current="true"') == 2
 
 
+def test_sub_tags(make_client):
+    c = make_client()
+    setup_admin(c)
+    upload(c, name='Bone', tags='Farm / bone, , /Redstone/')
+    upload(c, name='Sugar', tags='farm/sugar')
+    upload(c, name='Both', tags='farm/bone, farm/sugar')
+    upload(c, name='Farmhouse', tags='Farmhouse, 100%/bone')
+
+    def names(*tags):
+        return sorted(i['name'] for i in c.get('/api/schematics', params={'tag': tags}).json()['items'])
+    assert c.get('/api/tags').json() == ['100%/bone', 'Farm/bone', 'farm/sugar', 'Farmhouse', 'Redstone']
+    assert names('farm') == ['Bone', 'Both', 'Sugar'] and names('FARM/bone') == ['Bone', 'Both']
+    assert names('bone') == [] and names('100%') == ['Farmhouse'] and names('10_%') == []
+
+    def bars(url):                                   # {parent: [(label, count, link, on)]}
+        page = c.get(url).text
+        return {parent: [(label, int(n), href, 'chip-on' in cls) for cls, href, label, n in re.findall(
+                    r'<a class="chip ([^"]*)" href="([^"]*)"[^>]*>([^<]*) <span class="chip-n">(\d+)', nav)]
+                for parent, nav in re.findall(r'data-drag-scroll="([^"]*)"(.*?)</nav>', page, re.S)}
+    top = bars('/')
+    assert list(top) == [''] and top[''][0] == ('Farm', 3, '/?tag=Farm', False)      # each schematic once
+    farm = bars('/?tag=Farm')
+    assert farm[''][0][2:] == ('/', True)
+    assert farm['Farm'] == [('bone', 2, '/?tag=Farm%2Fbone', False), ('sugar', 2, '/?tag=farm%2Fsugar', False)]
+    bone = bars('/?tag=Farm/bone')
+    assert bone[''][0][2:] == ('/?tag=Farm', True)                                   # back to the whole farm
+    assert [x[2:] for x in bone['Farm']] == [('/?tag=Farm', True), ('/?tag=Farm%2Fbone&amp;tag=farm%2Fsugar', False)]
+    both = bars('/?tag=Farm/bone&tag=farm/sugar')
+    assert list(both) == ['', 'Farm'] and both['Farm'][0][2:] == ('/?tag=farm%2Fsugar', True)
+
+
 def test_login_throttle_and_password_change(make_client):
     c = make_client()
     pw = setup_admin(c)

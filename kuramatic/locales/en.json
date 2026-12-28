@@ -267,6 +267,7 @@
  "form.save": "Save changes",
  "form.source": "Source",
  "form.tags": "Tags",
+ "form.tags_hint": "Use / to put a tag inside another: farm/bone. Filtering by farm finds everything inside it.",
  "form.tags_ph": "farm, redstone, castle… (Enter to add)",
  "form.undo": "Undo",
  "form.upload_title": "Upload a schematic",
