@@ -79,7 +79,8 @@ def browse(request: Request, q: str = '', tag: list[str] = Param(default=[]), ve
         + [('tag', '#' + t, drop_url('tag', t)) for t in query.tags] \
         + ([('version', query.version, drop_url('version'))] if query.version else []) \
         + ([('format', '.' + query.format, drop_url('format'))] if query.format else [])
-    return render(request, 'browse.html', rows=rows, total=total, query=query, pages=pages,
+    export_url = '/export' + url([(k, v) for k, v in params if k != 'sort'])[1:]
+    return render(request, 'browse.html', export_url=export_url, rows=rows, total=total, query=query, pages=pages,
                   page_url=page_url, tag_url=tag_url, tag_on=tag_on, pills=pills, tagless_url=drop_url('tag'),
                   tags=popular_tags(db),
                   versions=versions.known_versions(), filtered=filtered)

@@ -1,4 +1,5 @@
-// Minecraft textures page: shows the chosen jar and a busy state while it uploads. Downloads from
+// Minecraft textures page: shows the chosen jar and a busy state while it uploads (the import page
+// uses the same form). Downloads from
 // Mojang (the textures, or only the translated block names) start with fetch and show their progress
 // next to their button (polled from /admin/textures/status); when they end, the page content is
 // swapped for the updated one without reloading, so nothing the admin ticked or typed is lost.
@@ -174,5 +175,6 @@
       if (box.dataset.state === 'running' && !box.hidden) watch(box.dataset.job);
     });
   }
+  document.addEventListener('kuramatic:live-end', () => init());      // the import form, back when it ends
   window.Kuramatic.onPage(() => init());          // also after the page is swapped (language change)
 })();

@@ -4,7 +4,12 @@
 <section class="browse-head">
   <div>
     <h1>{% if filtered %}{{ t('browse.results') }}{% else %}{{ home_title }}{% endif %}</h1>
-    <p class="muted">{{ t('browse.count', n=t.number(total)) if total != 1 else t('browse.count_one') }}</p>
+    <p class="muted">{{ t('browse.count', n=t.number(total)) if total != 1 else t('browse.count_one') }}
+      {%- if viewer.is_admin %}
+      {% if total %}· <a class="link" href="{{ export_url }}" download title="{{ t('transfer.export_help') }}">{{ t('transfer.export_results' if filtered else 'transfer.export_all') }}</a>
+      · <button class="link pick-start" type="button" data-pick-start>{{ t('transfer.select') }}</button>{% endif %}
+      · <a class="link" href="/import">{{ t('transfer.import') }}</a>
+      {%- endif %}</p>
   </div>
   <form class="filters" method="get" action="/" data-autosubmit>
     {% if query.q %}<input type="hidden" name="q" value="{{ query.q }}">{% endif %}
@@ -54,9 +59,16 @@
 {% endif %}
 
 {% if rows %}
-<div class="grid">
+<div class="grid" data-pick-grid>
   {% for s in rows %}{% include 'partials/card.html' %}{% endfor %}
 </div>
+{% if viewer.is_admin %}
+<div class="pick-bar" data-pick-bar hidden>
+  <span role="status" data-pick-count="{{ t('transfer.selected', n='{n}') }}"></span>
+  <a class="btn btn-accent btn-sm" data-pick-export href="/export" download><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>{{ t('transfer.export') }}</a>
+  <button class="btn btn-sm" type="button" data-pick-stop>{{ t('common.close') }}</button>
+</div>
+{% endif %}
 {% if pages > 1 %}
 <nav class="pager" aria-label="{{ t('browse.pages') }}">
   {% if query.page > 1 %}<a class="btn btn-ghost" href="{{ page_url(query.page - 1) }}" rel="prev"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg>{{ t('browse.prev') }}</a>{% endif %}

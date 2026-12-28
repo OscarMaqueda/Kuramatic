@@ -15,7 +15,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from . import __version__, db, storage
 from .auth import LoginRequired, ensure_env_admin, get_viewer, login_url, needs_setup
 from .config import get_settings
-from .routes import accounts, admin, api, pages, pwa, uploads
+from .routes import accounts, admin, api, pages, pwa, transfer, uploads
 from .templating import render
 
 log = logging.getLogger('kuramatic')
@@ -133,13 +133,16 @@ def create_app() -> FastAPI:
     # (icons, photos, the 3D view) cannot undo a change made by another one (the language, a login)
     app.add_middleware(SecurityHeaders)
     body_limit = (settings.max_upload_mb + settings.max_photos * settings.max_photo_mb + 4) * 1024 * 1024
-    app.add_middleware(BodyLimit, limit=body_limit, overrides={admin.UPLOAD_PATH: admin.MAX_JAR + 1024 * 1024})
+    app.add_middleware(BodyLimit, limit=body_limit, overrides={
+        admin.UPLOAD_PATH: admin.MAX_JAR + 1024 * 1024,
+        transfer.IMPORT_PATH: 1 << 50})           # a whole vault; only read for administrators
     app.mount('/static', CachedStatic(directory=STATIC), name='static')
     app.include_router(accounts.router)
     app.include_router(admin.router)
     app.include_router(uploads.router)
     app.include_router(api.router)
     app.include_router(pages.router)
+    app.include_router(transfer.router)
     app.include_router(pwa.router)
 
     @app.middleware('http')

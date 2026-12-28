@@ -21,7 +21,7 @@
 
   // ------------------------------------------------------------ swapping pages in place
   // Not for us: files, the API and anything that is not an HTML page.
-  const SKIP = /^\/(api|static|photos|icons|docs|redoc|openapi\.json|healthz)(\/|$)|\/download$|\.krv$/;
+  const SKIP = /^\/(api|static|photos|icons|docs|redoc|openapi\.json|healthz|export)(\/|$)|\/(download|export)$|\.krv$/;
   const ours = url => url.origin === location.origin && !SKIP.test(url.pathname);
   history.scrollRestoration = 'manual';
   let shownPath = location.pathname + location.search;
@@ -535,6 +535,47 @@
     });
   }
 
+  // choosing entries to export: the choice is kept while moving through pages and searches
+  const picked = new Set();
+  let picking = false;
+  function pickMode() {
+    const bar = $('[data-pick-bar]');
+    if (!bar) return;
+    const boxes = $$('[data-pick]');
+    const count = $('[data-pick-count]', bar), link = $('[data-pick-export]', bar);
+    const paint = () => {
+      $('[data-pick-grid]').classList.toggle('is-picking', picking);
+      bar.hidden = !picking;
+      boxes.forEach(b => { b.checked = picked.has(b.value); });
+      count.textContent = count.dataset.pickCount.replace('{n}', picked.size);
+      link.hidden = !picked.size;
+      link.href = `/export?ids=${[...picked].join(',')}`;
+    };
+    boxes.forEach(b => b.addEventListener('change', () => { picked[b.checked ? 'add' : 'delete'](b.value); paint(); }));
+    $('[data-pick-start]')?.addEventListener('click', () => { picking = true; paint(); });
+    $('[data-pick-stop]', bar).addEventListener('click', () => { picking = false; picked.clear(); paint(); });
+    paint();
+  }
+
+  // a part of the page still changing on the server (an import): fetched again until it no longer asks to be
+  let liveTimer = 0;
+  function live() {
+    clearTimeout(liveTimer);
+    const box = $('[data-live]');
+    if (!box) return;
+    liveTimer = setTimeout(async () => {
+      try {
+        const res = await fetch(box.dataset.live, { credentials: 'same-origin', cache: 'no-store' });
+        const fresh = new DOMParser().parseFromString(await res.text(), 'text/html').getElementById(box.id);
+        if (fresh && box.isConnected) {
+          box.replaceWith(fresh);
+          if (!fresh.dataset.live) document.dispatchEvent(new CustomEvent('kuramatic:live-end'));
+        }
+      } catch (e) { /* tried again below */ }
+      live();
+    }, 1000);
+  }
+
   // ------------------------------------------------------------ per page
   window.Kuramatic.onPage(() => {
     // theme toggle (the browser's own bars follow: theme-color)
@@ -708,6 +749,8 @@
     });
 
     localTimes();
+    pickMode();
+    live();
   });
 
   // registered last, so the handlers above (replies, threads, ratings, confirmations) go first

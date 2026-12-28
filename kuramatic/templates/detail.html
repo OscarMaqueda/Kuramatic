@@ -40,6 +40,7 @@
     </a>
     {% if can_edit %}
     <a class="btn" href="/s/{{ s.id }}/edit"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg>{{ t('detail.edit') }}</a>
+    {% if viewer.is_admin %}<a class="btn" href="/s/{{ s.id }}/export" download title="{{ t('transfer.export_help') }}">{{ t('transfer.export') }}</a>{% endif %}
     <button class="btn btn-ghost btn-danger" type="button" data-open-dialog="delete-dialog" title="{{ t('detail.delete') }}"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg><span class="sr-only">{{ t('detail.delete') }}</span></button>
     {% endif %}
   </div>

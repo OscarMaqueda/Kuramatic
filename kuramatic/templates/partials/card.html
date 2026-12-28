@@ -1,5 +1,6 @@
 {% set cover = s.cover %}
 <article class="card">
+  {% if viewer.is_admin %}<label class="card-pick"><input type="checkbox" value="{{ s.id }}" data-pick aria-label="{{ s.name }}"></label>{% endif %}
   <a class="card-media" href="/s/{{ s.id }}-{{ s.slug }}" tabindex="-1" aria-hidden="true">
     {% if cover %}
     <img src="/photos/{{ cover.stored }}-thumb.webp" alt="" loading="lazy" width="{{ cover.width }}" height="{{ cover.height }}">
