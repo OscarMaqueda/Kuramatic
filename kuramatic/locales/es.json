@@ -267,6 +267,7 @@
  "form.save": "Guardar cambios",
  "form.source": "Origen",
  "form.tags": "Tags",
+ "form.tags_hint": "Usa / para poner un tag dentro de otro: granja/hueso. Al filtrar por granja sale todo lo que tenga dentro.",
  "form.tags_ph": "granja, redstone, castillo… (Intro para añadir)",
  "form.undo": "Deshacer",
  "form.upload_title": "Subir una schematic",

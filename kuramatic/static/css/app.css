@@ -180,7 +180,9 @@ a.chip:hover { border-color: var(--line-2); background: var(--surface-3); }
 .select-list [role=option].active { background: var(--surface-2); }
 .select-list [role=option][aria-selected="true"] { color: var(--accent); font-weight: 600; }
 .tagbar { margin: 0 0 18px; overflow-x: auto; scrollbar-width: none; user-select: none; }
-.tagbar .chips { flex-wrap: nowrap; }
+.tagbar .chips { flex-wrap: nowrap; align-items: center; }
+.tagbar .chips li { white-space: nowrap; }
+.tagbar-sub { margin-top: -8px; }
 .active-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: -4px 0 18px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 18px; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;

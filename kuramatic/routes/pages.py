@@ -19,8 +19,8 @@ from ..db import get_db
 from ..models import Comment, Photo, Schematic
 from ..services import (FORMATS, PAGE_SIZE, SORTS, Fields, Query, add_photos, all_tags, apply_fields, order_photos,
                         COMMENT_MAX, COMMENT_MAX_DEPTH, add_comment, attach_file, can_delete_comment, can_rate, clean_list, clean_tag_filters, comment_tree,
-                        delete_comment as remove_comment, delete_schematic, place_preview, popular_tags, prune_unused, rate,
-                        search, user_rating)
+                        delete_comment as remove_comment, delete_schematic, place_preview, prune_unused, rate,
+                        search, tag_bars, tag_inside, user_rating)
 from ..templating import render
 from .uploads import analyze_upload, upload_owner_ok
 
@@ -57,16 +57,20 @@ def browse(request: Request, q: str = '', tag: list[str] = Param(default=[]), ve
     def page_url(n: int) -> str:
         return url(params + ([('page', n)] if n > 1 else []))
 
-    chosen = {t.lower() for t in query.tags}
-
     def tag_on(name: str) -> bool:
-        return name.lower() in chosen
+        return any(tag_inside(t, name) for t in query.tags)
 
     def tag_url(name: str) -> str:
-        """A tag chip adds that tag to the search, or takes it out if it was already in."""
-        if tag_on(name):
-            return drop_url('tag', name)
-        return url([(k, v) for k, v in params if k == 'q'] + [('tag', t) for t in [*query.tags, name]]
+        """A tag chip adds that tag to the search instead of the ones it is inside of or has inside; if
+        it was already in, it goes back to the tag it is inside of (or takes it out)."""
+        rest = [t for t in query.tags if t.lower() != name.lower()]
+        if len(rest) == len(query.tags):
+            rest = [t for t in rest if not tag_inside(t, name) and not tag_inside(name, t)] + [name]
+        else:
+            parent = name.rpartition('/')[0]
+            if parent and not any(tag_inside(t, parent) for t in rest):
+                rest.append(parent)
+        return url([(k, v) for k, v in params if k == 'q'] + [('tag', t) for t in rest]
                    + [(k, v) for k, v in params if k not in ('q', 'tag')])
 
     def drop_url(key: str, value: str | None = None) -> str:
@@ -82,7 +86,7 @@ def browse(request: Request, q: str = '', tag: list[str] = Param(default=[]), ve
     export_url = '/export' + url([(k, v) for k, v in params if k != 'sort'])[1:]
     return render(request, 'browse.html', export_url=export_url, rows=rows, total=total, query=query, pages=pages,
                   page_url=page_url, tag_url=tag_url, tag_on=tag_on, pills=pills, tagless_url=drop_url('tag'),
-                  tags=popular_tags(db),
+                  tag_bars=tag_bars(db, query.tags),
                   versions=versions.known_versions(), filtered=filtered)
 
 

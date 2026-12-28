@@ -38,16 +38,17 @@
   </form>
 </section>
 
-{% if tags %}
-<nav class="tagbar" data-drag-scroll aria-label="{{ t('browse.tags') }}">
+{% for parent, tags in tag_bars %}
+<nav class="tagbar {{ 'tagbar-sub' if parent }}" data-drag-scroll="{{ parent }}" aria-label="{{ parent or t('browse.tags') }}">
   <ul class="chips">
-    <li><a class="chip {{ 'chip-on' if not query.tags }}" href="{{ tagless_url }}">{{ t('browse.all') }}</a></li>
+    {% if parent %}<li class="muted small" aria-hidden="true">{{ parent }} /</li>
+    {% else %}<li><a class="chip {{ 'chip-on' if not query.tags }}" href="{{ tagless_url }}">{{ t('browse.all') }}</a></li>{% endif %}
     {% for name, n in tags %}
-    <li><a class="chip {{ 'chip-on' if tag_on(name) }}" href="{{ tag_url(name) }}"{% if tag_on(name) %} aria-current="true"{% endif %}>{{ name }} <span class="chip-n">{{ n }}</span></a></li>
+    <li><a class="chip {{ 'chip-on' if tag_on(name) }}" href="{{ tag_url(name) }}"{% if tag_on(name) %} aria-current="true"{% endif %}>{{ name.split('/')[-1] }} <span class="chip-n">{{ n }}</span></a></li>
     {% endfor %}
   </ul>
 </nav>
-{% endif %}
+{% endfor %}
 
 {% if filtered %}
 <p class="active-filters">
