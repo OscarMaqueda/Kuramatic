@@ -1,7 +1,6 @@
 """Uploading a schematic: it is analysed right away so the form can fill itself in."""
 from __future__ import annotations
 
-import json
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile
@@ -13,6 +12,7 @@ from ..auth import Viewer, require_csrf, require_upload
 from ..config import get_settings
 from ..i18n import translator
 from ..schematic.analyze import NotVanilla, SchematicError, analyze
+from ..services import stage_upload
 
 log = logging.getLogger('kuramatic')
 router = APIRouter(prefix='/api/uploads', tags=['uploads'])
@@ -55,16 +55,7 @@ async def analyze_upload(up: UploadFile, viewer: Viewer) -> dict:
         log.exception('analysis failed for %s', filename)
         return {'error': 'error.bad_schematic', 'detail': 'The file could not be read.'}
     storage.clean_tmp()
-    token, d = storage.new_pending()
-    (d / 'schematic.bin').write_bytes(data)
-    if result.preview:
-        (d / 'preview.krv.gz').write_bytes(result.preview)
-    if result.thumbnail_png:
-        (d / 'thumbnail.png').write_bytes(result.thumbnail_png)
-    meta = {'filename': filename, 'size': len(data), 'info': result.info,
-            'uid': viewer.user.id if viewer.user else None,
-            'thumbnail': result.thumbnail_png is not None}
-    (d / 'meta.json').write_text(json.dumps(meta, separators=(',', ':')))
+    token = stage_upload(data, filename, result, viewer.user.id if viewer.user else None)
     return _public(result.info, token) | {'thumbnail_url': f'/api/uploads/{token}/thumbnail.png'
                                           if result.thumbnail_png else None, 'filename': filename}
 

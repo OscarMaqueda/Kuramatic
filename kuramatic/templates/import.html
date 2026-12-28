@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% block title %}{{ t('transfer.import') }} · {{ settings.site_name }}{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="/"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg>{{ home_title }}</a></nav>
+<div class="tex-page">
+  <h1 class="page-title">{{ t('transfer.import') }}</h1>
+  {% if error %}<div class="alert alert-error" role="alert"><svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg><div>{{ t(error) }}</div></div>{% endif %}
+
+  {% if job.running %}
+  <section class="panel" id="import-job" data-live="/import?result=1">
+    <div class="tex-progress" role="status">
+      <div class="bar"><span style="width: {{ (job.done / job.total * 100)|round|int }}%"></span></div>
+      <span class="small muted">{{ t('transfer.progress', n=t.number(job.done), total=t.number(job.total)) }}</span>
+    </div>
+  </section>
+  {% else %}
+  <div id="import-job" class="stack">
+    {% if show_result %}
+    <section class="panel stack" role="status">
+      <h2>{{ t('transfer.added', n=t.number(job.added|length)) }}</h2>
+      {% if job.failed %}
+      <div class="alert alert-error"><svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg><div>
+        <strong>{{ t('transfer.failed', n=t.number(job.failed|length)) }}</strong>
+        <ul>{% for name, key, detail in job.failed %}<li>{{ name }}: {{ t(key) }}{% if detail %} ({{ detail }}){% endif %}</li>{% endfor %}</ul>
+      </div></div>
+      {% endif %}
+      {% if job.unknown_users %}<p>{{ t('transfer.unknown_users', users=job.unknown_users|sort|join(', ')) }}</p>{% endif %}
+      {% if job.skipped %}
+      <details><summary>{{ t('transfer.skipped', n=t.number(job.skipped|length)) }}</summary>
+        <ul>{% for name in job.skipped %}<li>{{ name }}</li>{% endfor %}</ul></details>
+      {% endif %}
+      {% if job.added %}
+      <details><summary>{{ t('transfer.show_added') }}</summary>
+        <ul>{% for sid, name in job.added %}<li><a class="link" href="/s/{{ sid }}">{{ name }}</a></li>{% endfor %}</ul></details>
+      {% endif %}
+    </section>
+    {% endif %}
+    <section class="panel stack">
+      <p class="muted small">{{ t('transfer.intro') }}</p>
+      <form method="post" action="/import" enctype="multipart/form-data" class="stack" data-jar-form data-busy="{{ t('transfer.uploading') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+        <label class="dropzone dropzone-sm" data-jar-zone>
+          <input type="file" name="file" accept=".zip,application/zip" required>
+          <svg class="ic ic-lg" aria-hidden="true"><use href="#i-upload"/></svg>
+          <strong data-jar-name>{{ t('transfer.choose') }}</strong>
+          <span class="muted">{{ t('transfer.choose_hint') }}</span>
+        </label>
+        <button class="btn btn-accent" type="submit">{{ t('transfer.import') }}</button>
+      </form>
+      {% if viewer.auth %}<p class="hint">{{ t('transfer.accounts_hint') }}</p>{% endif %}
+    </section>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/js/textures.js?v={{ version }}" defer></script>{% endblock %}

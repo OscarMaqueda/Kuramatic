@@ -49,6 +49,9 @@ Guarda tus <code>.litematic</code>, <code>.schem</code>, <code>.schematic</code>
   borran su autor o un administrador. Hacen falta cuentas (`KURAMATIC_AUTH=true`).
 - **Búsqueda y filtros**: texto (sin importar las tildes), tag, "funciona en la versión X" y formato; se puede ordenar
   por las mejor valoradas.
+- **Exportar e importar**: una schematic desde su ficha; o, desde el inicio, las que elijas, todo lo que encuentre una
+  búsqueda o el vault entero, en un `.zip` con un `posts.json` legible, los archivos y las fotos. Al importarlo, aquí o en otro vault,
+  vuelven todos los campos, fechas, descargas, valoraciones y comentarios. Solo para administradores; ver abajo.
 - **Cuentas opcionales** por variables de entorno: abierta del todo (red local), privada, pública solo para ver, y con
   o sin registro libre. Cada uno edita lo suyo; los administradores, todo.
 - **Tu nombre y tu logo:** `KURAMATIC_SITE_NAME` cambia el nombre; un `logo.svg`, `logo.png` o `logo.webp` en `./data/branding/` cambia el logo (cabecera, login, favicon y app instalable) sin reiniciar.
@@ -136,10 +139,28 @@ Todo comentado en [`.env.example`](.env.example).
 ### Detrás de un proxy inverso
 
 - Sube el tamaño máximo de las peticiones en el proxy para que quepan las schematics grandes (con nginx: `client_max_body_size 300m;`).
+  Una importación sube en una sola petición, así que un vault entero puede necesitar más; o importa desde tu red local, sin el proxy.
 - Pon `KURAMATIC_SECURE_COOKIES=true` si solo se sirve por HTTPS.
 - Pon en `FORWARDED_ALLOW_IPS` la IP del proxy o su red de Docker (p. ej. `172.18.0.0/16`). Sin ello, todas las
   visitas parecen venir del proxy y unas pocas contraseñas mal puestas bloquearían el login para todos. Usa `*`
   solo si al puerto no llega nada más que el proxy.
+
+## Exportar e importar
+
+*Exportar* e *Importar* están en el inicio (con *Seleccionar* eliges sueltas, aunque cambies de página o de búsqueda; si no, exporta lo que muestre la búsqueda) y *Exportar* también en cada ficha. En
+el `.zip`, `posts.json` lista los posts y dice cuáles son sus archivos:
+
+```json
+{"version": 1, "posts": [{"name": "Mi granja", "file": "granja.litematic", "photos": ["granja.png"], "tags": ["granja"]}]}
+```
+
+Solo hacen falta `name` y `file`, así que también puedes escribir uno a mano para añadir muchas schematics de golpe; el
+tamaño, los materiales y la versión mínima se leen de cada archivo.
+
+- Un post con el mismo nombre y el mismo archivo que otro del vault se salta, no se actualiza.
+- Las valoraciones, los comentarios y quién subió cada una se asignan por nombre de usuario: crea antes las cuentas que
+  falten. Si no, esos comentarios salen sin nombre, esas valoraciones se quedan fuera y esos posts son de quien importa.
+- Las cuentas, las contraseñas y la configuración no se exportan: para una copia completa, ver Copias de seguridad.
 
 ## Copias de seguridad
 

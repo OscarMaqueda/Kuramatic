@@ -42,6 +42,9 @@ Keep your <code>.litematic</code>, <code>.schem</code>, <code>.schematic</code> 
   author or an admin can delete. They need accounts (`KURAMATIC_AUTH=true`).
 - **Markdown description.** Drag photos to order them; the star picks the cover.
 - **Search and filters**: text (accent-insensitive), tag, "works in version X" and format; sort by top rated.
+- **Export and import**: one schematic from its page; or, from the home page, the ones you pick, everything a search finds
+  or the whole vault, as a `.zip` with a readable `posts.json`, the files and the photos. Importing it, here or in another vault,
+  brings back every field, date, download count, rating and comment. Administrators only; see below.
 - **Accounts are optional**, switched by environment variables: fully open (LAN), private, public read-only, with or
   without self-registration. Owners edit their own entries; admins everything.
 - **Your name and logo:** `KURAMATIC_SITE_NAME` sets the name; a `logo.svg`, `logo.png` or `logo.webp` in `./data/branding/` replaces the logo (header, sign-in, favicon and installed app), no restart needed.
@@ -129,10 +132,28 @@ See [`.env.example`](.env.example) for everything, commented.
 ### Behind a reverse proxy
 
 - Raise the proxy's maximum request size so big schematics fit (with nginx: `client_max_body_size 300m;`).
+  An import goes up in a single request, so a whole vault may need more; or import from your local network, without the proxy.
 - Set `KURAMATIC_SECURE_COOKIES=true` if the site is only served over HTTPS.
 - Set `FORWARDED_ALLOW_IPS` to the proxy's IP or Docker network (e.g. `172.18.0.0/16`). Without it, every
   visitor looks like the proxy, and a few wrong passwords would block logins for everybody. Use `*` only if
   nothing but the proxy can reach the port.
+
+## Export and import
+
+*Export* and *Import* are on the home page (*Select* picks single ones, across pages and searches; otherwise it follows the current search) and *Export* is also on each schematic's
+page. In the `.zip`, `posts.json` lists the posts and points to their files:
+
+```json
+{"version": 1, "posts": [{"name": "My farm", "file": "farm.litematic", "photos": ["farm.png"], "tags": ["farm"]}]}
+```
+
+Only `name` and `file` are needed, so you can also write one by hand to add many schematics at once; the size, the
+materials and the minimum version are read from each file.
+
+- A post with the same name and the same file as one already in the vault is skipped, not updated.
+- Ratings, comments and uploaders are matched by username: create the missing accounts before importing. Otherwise
+  those comments have no name, those ratings are left out and those posts belong to whoever imports them.
+- Accounts, passwords and settings are not exported: for a full copy, see Backups.
 
 ## Backups
 

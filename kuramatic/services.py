@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from . import images, storage, versions
 from .models import Comment, Photo, Rating, Schematic, Tag, User, schematic_tags
+from .schematic.analyze import Analysis
 
 PAGE_SIZE = 24
 SORTS = {
@@ -122,6 +123,20 @@ def apply_fields(db: Session, s: Schematic, f: Fields) -> None:
     s.tags = _upsert(db, Tag, f.tags)
     s.search_text = fold(' '.join([f.name, f.author, f.description[:2000], ' '.join(f.tags),
                                    s.file_name or '']))
+
+
+def stage_upload(data: bytes, filename: str, result: Analysis, uid: int | None) -> str:
+    """Keep an analysed file as a pending upload; returns its token (see attach_file)."""
+    token, d = storage.new_pending()
+    (d / 'schematic.bin').write_bytes(data)
+    if result.preview:
+        (d / 'preview.krv.gz').write_bytes(result.preview)
+    if result.thumbnail_png:
+        (d / 'thumbnail.png').write_bytes(result.thumbnail_png)
+    meta = {'filename': filename, 'size': len(data), 'info': result.info, 'uid': uid,
+            'thumbnail': result.thumbnail_png is not None}
+    (d / 'meta.json').write_text(json.dumps(meta, separators=(',', ':')))
+    return token
 
 
 def attach_file(s: Schematic, token: str) -> str | None:
