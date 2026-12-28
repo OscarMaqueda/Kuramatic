@@ -25,6 +25,7 @@
   const ours = url => url.origin === location.origin && !SKIP.test(url.pathname);
   history.scrollRestoration = 'manual';
   let shownPath = location.pathname + location.search;
+  let tagScroll = 0;                         // where the tag bar was left: every page brings a new one
 
   const bar = document.createElement('div');
   bar.className = 'nav-progress';
@@ -558,6 +559,32 @@
     // filters submit on change
     $$('form[data-autosubmit] select').forEach(s => s.addEventListener('change', () => s.form.requestSubmit()));
     customSelects();
+
+    // the tag bar moves by dragging it with the mouse, as touch screens already do on their own
+    $$('[data-drag-scroll]').forEach(box => {
+      box.scrollLeft = tagScroll;
+      box.addEventListener('scroll', () => { tagScroll = box.scrollLeft; }, { passive: true });
+      let from = null, dragged = false;
+      box.addEventListener('pointerdown', e => {
+        dragged = false;
+        from = e.pointerType === 'mouse' && e.button === 0 ? { x: e.clientX, left: box.scrollLeft } : null;
+      });
+      box.addEventListener('pointermove', e => {
+        if (!from) return;
+        if (!e.buttons) { from = null; return; }           // released outside the bar
+        const dx = e.clientX - from.x;
+        if (!dragged) {
+          if (Math.abs(dx) < 5) return;                    // still a click
+          dragged = true;
+          box.setPointerCapture(e.pointerId);
+        }
+        box.scrollLeft = from.left - dx;
+      });
+      // the click that ends a drag comes right after this, and must not open the tag under the mouse
+      box.addEventListener('pointerup', () => { from = null; setTimeout(() => { dragged = false; }); });
+      box.addEventListener('click', e => { if (dragged) e.preventDefault(); });
+      box.addEventListener('dragstart', e => e.preventDefault());        // not the browser's own link dragging
+    });
 
     // tabs (photos / 3D)
     $$('[data-tabs]').forEach(box => {

@@ -163,6 +163,27 @@ def test_edit_and_delete(make_client):
     assert c.get(f'/s/{sid}').status_code == 404
 
 
+def test_only_editing_changes_the_edited_date(make_client):
+    c = make_client(KURAMATIC_REGISTRATION='true')
+    password = setup_admin(c)
+    loc, _ = upload(c)
+    sid = loc.split('/')[2].split('-')[0]
+
+    def edited():
+        return c.get(f'/api/schematics/{sid}').json()['updated_at']
+    before = edited()
+    c.get(f'/s/{sid}/download')
+    c.cookies.clear()
+    _register(c, 'friend')
+    r = c.post(f'/s/{sid}/rate', data={'csrf_token': csrf_of(c.get(loc).text), 'stars': '5'})
+    assert r.status_code == 303 and edited() == before
+    c.cookies.clear()
+    c.post('/login', data={'csrf_token': csrf_of(c.get('/login').text), 'username': 'admin', 'password': password})
+    r = c.post(f'/s/{sid}/edit', data={'csrf_token': csrf_of(c.get(f'/s/{sid}/edit').text), 'name': 'New name',
+                                       'version_min': '1.21.4'})
+    assert r.status_code == 303 and edited() > before
+
+
 def test_validation_errors_keep_the_upload(make_client):
     c = make_client()
     setup_admin(c)

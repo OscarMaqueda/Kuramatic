@@ -34,7 +34,7 @@
 </section>
 
 {% if tags %}
-<nav class="tagbar" aria-label="{{ t('browse.tags') }}">
+<nav class="tagbar" data-drag-scroll aria-label="{{ t('browse.tags') }}">
   <ul class="chips">
     <li><a class="chip {{ 'chip-on' if not query.tags }}" href="{{ tagless_url }}">{{ t('browse.all') }}</a></li>
     {% for name, n in tags %}
