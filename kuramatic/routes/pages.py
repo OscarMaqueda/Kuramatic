@@ -17,7 +17,7 @@ from ..auth import Viewer, require_csrf, require_upload, require_view
 from ..config import get_settings
 from ..db import get_db
 from ..models import Comment, Photo, Schematic, StoredFile
-from ..services import (FORMATS, MAX_FILES, PAGE_SIZE, SORTS, Fields, Query, add_photos, all_tags, apply_fields, order_photos,
+from ..services import (FORMATS, MAX_FILES, PAGE_SIZE, SORTS, TAG_MAX, Fields, Query, add_photos, all_tags, apply_fields, order_photos,
                         COMMENT_MAX, COMMENT_MAX_DEPTH, add_comment, can_delete_comment, can_rate, clean_list, clean_tag_filters, comment_tree,
                         delete_comment as remove_comment, delete_schematic, prune_unused, rate,
                         search, set_files, tag_bars, tag_inside, user_rating)
@@ -54,6 +54,9 @@ def browse(request: Request, q: str = '', tag: list[str] = Param(default=[]), ve
                   page=max(1, min(page, 10_000)))
     rows, total = search(db, query)
     pages = max(1, math.ceil(total / PAGE_SIZE))
+    if query.page > pages:                      # the last page is gone: its schematics changed or were deleted
+        query.page = pages
+        rows, total = search(db, query)
     # the search as (key, value) pairs: `tag` can appear several times
     params = [(k, v) for k, v in (('q', query.q), *(('tag', t) for t in query.tags), ('version', query.version),
                                   ('format', query.format),
@@ -91,10 +94,14 @@ def browse(request: Request, q: str = '', tag: list[str] = Param(default=[]), ve
         + [('tag', '#' + t, drop_url('tag', t)) for t in query.tags] \
         + ([('version', query.version, drop_url('version'))] if query.version else []) \
         + ([('format', '.' + query.format, drop_url('format'))] if query.format else [])
+    # the tag that can be renamed, and how long its new name can be: the tags inside it have to fit too
+    tags = all_tags(db) if viewer.is_admin else []
+    rename = query.tags[0] if len(query.tags) == 1 and any(tag_inside(t, query.tags[0]) for t in tags) else ''
+    rename_max = TAG_MAX - max((len(t) - len(rename) for t in tags if tag_inside(t, rename)), default=0)
     export_url = '/export' + url([(k, v) for k, v in params if k != 'sort'])[1:]
     return render(request, 'browse.html', export_url=export_url, rows=rows, total=total, query=query, pages=pages,
                   params=params, page_url=page_url, tag_url=tag_url, tag_on=tag_on, pills=pills, tagless_url=drop_url('tag'),
-                  tag_bars=tag_bars(db, query.tags),
+                  tag_bars=tag_bars(db, query.tags), all_tags=tags, rename=rename, rename_max=rename_max,
                   versions=versions.known_versions(), filtered=filtered)
 
 

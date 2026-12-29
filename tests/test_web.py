@@ -265,6 +265,54 @@ def test_sub_tags(make_client):
     assert list(both) == ['', 'Farm'] and both['Farm'][0][2:] == ('/?tag=farm%2Fsugar', True)
 
 
+def test_edit_the_tags_of_several_and_rename_them(make_client):
+    c = make_client(KURAMATIC_REGISTRATION='true')
+    setup_admin(c)
+    ids = [int(upload(c, name=name, tags=tags)[0].split('/')[2].split('-')[0])
+           for name, tags in (('A', 'Farm, old'), ('B', 'farm/bone, old'), ('C', 'Mob, Farm/bone, Mob/bone'), ('D', 'Farmhouse'))]
+    token = csrf_of(c.get('/').text)
+
+    def post(path, **data):
+        return c.post(path, data={'csrf_token': token} | data)
+
+    def tags(**q):
+        return {s['name']: s['tags'] for s in c.get('/api/schematics', params={'sort': 'name'} | q).json()['items']}
+    before = [s['updated_at'] for s in c.get('/api/schematics').json()['items']]
+
+    r = post('/tags', ids=f'{ids[0]},{ids[1]},x', add='New, farm', remove='OLD, nope', next='/?page=2')
+    assert r.status_code == 303 and r.headers['location'] == '/?page=2'
+    assert tags() == {'A': ['Farm', 'New'], 'B': ['Farm', 'farm/bone', 'New'], 'C': ['farm/bone', 'Mob', 'Mob/bone'], 'D': ['Farmhouse']}
+    assert list(tags(q='new')) == ['A', 'B'] and not tags(q='old')               # the search knows
+    assert 'old' not in c.get('/api/tags').json()
+
+    # with what is inside it, and together with the ones that were already there
+    r = post('/tags/rename', old='Farm', new='Mob')
+    assert r.headers['location'] == '/?tag=Mob'
+    assert tags() == {'A': ['Mob', 'New'], 'B': ['Mob', 'Mob/bone', 'New'], 'C': ['Mob', 'Mob/bone'], 'D': ['Farmhouse']}
+    post('/tags/rename', old='mob', new='MOB/x')                                  # inside itself
+    assert tags()['C'] == ['MOB/x', 'MOB/x/bone'] and list(tags(q='mob')) == ['A', 'B', 'C']
+    post('/tags/rename', old='New', new='nEW')                                    # only the capitals
+    assert c.get('/api/tags').json() == ['Farmhouse', 'MOB/x', 'MOB/x/bone', 'nEW']
+    for new in ('a, b', ' / ', 'n' * 38):                                         # not one name; 'n…/bone' would not fit
+        assert post('/tags/rename', old='MOB/x', new=new).status_code == 400
+    assert 'maxlength="35"' in c.get('/?tag=MOB/x').text and 'rename-dialog' not in c.get('/?tag=nope').text
+    assert [s['updated_at'] for s in c.get('/api/schematics').json()['items']] == before
+
+    c.cookies.clear()
+    _register(c, 'friend')
+    token = csrf_of(c.get('/upload').text)
+    assert post('/tags', ids=str(ids[0]), add='z').status_code == post('/tags/rename', old='nEW', new='z').status_code == 403
+    assert 'tags-dialog' not in c.get('/?tag=nEW').text and 'rename-dialog' not in c.get('/?tag=nEW').text
+
+
+def test_a_page_that_no_longer_exists_shows_the_last_one(make_client):
+    c = make_client()
+    setup_admin(c)
+    upload(c, name='Only one')
+    assert 'Only one' in c.get('/?page=9').text
+    assert c.get('/api/schematics?page=9').json()['items'] == []                  # the API does not repeat any
+
+
 def test_login_throttle_and_password_change(make_client):
     c = make_client()
     pw = setup_admin(c)

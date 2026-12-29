@@ -51,7 +51,8 @@ Guarda tus <code>.litematic</code>, <code>.schem</code>, <code>.schematic</code>
 - **Valoraciones y comentarios**: de 1 a 5 estrellas por cuenta (no se vota lo propio) y comentarios de texto que
   borran su autor o un administrador. Hacen falta cuentas (`KURAMATIC_AUTH=true`).
 - **Tags dentro de tags**: `granja/hueso` y `granja/azúcar` están las dos en `granja`. Al elegir `granja` sale todo lo que
-  tenga dentro, y aparecen sus subtags para afinar.
+  tenga dentro, y aparecen sus subtags para afinar. Los administradores pueden renombrar un tag en todo el vault, o poner y
+  quitar tags en todas las schematics que seleccionen.
 - **Búsqueda y filtros**: texto (sin importar las tildes), tag, "funciona en la versión X" y formato; se puede ordenar
   por las mejor valoradas.
 - **Exportar e importar**: una schematic desde su ficha; o, desde el inicio, las que elijas, todo lo que encuentre una

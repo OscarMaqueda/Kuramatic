@@ -535,20 +535,21 @@
     });
   }
 
-  // choosing entries to export: the choice is kept while moving through pages and searches
+  // choosing entries, to export them or edit their tags: the choice is kept while moving through pages and searches
   const picked = new Set();
   let picking = false;
   function pickMode() {
     const bar = $('[data-pick-bar]');
     if (!bar) return;
     const boxes = $$('[data-pick]');
-    const count = $('[data-pick-count]', bar), link = $('[data-pick-export]', bar);
+    const count = $('[data-pick-count]', bar), link = $('[data-pick-export]', bar), tags = $('[data-pick-tags]', bar);
     const paint = () => {
       $('[data-pick-grid]').classList.toggle('is-picking', picking);
       bar.hidden = !picking;
       boxes.forEach(b => { b.checked = picked.has(b.value); });
       count.textContent = count.dataset.pickCount.replace('{n}', picked.size);
-      link.hidden = !picked.size;
+      link.hidden = tags.hidden = !picked.size;
+      $('[data-pick-ids]').value = [...picked].join(',');
       link.href = `/export?ids=${[...picked].join(',')}`;
     };
     boxes.forEach(b => b.addEventListener('change', () => { picked[b.checked ? 'add' : 'delete'](b.value); paint(); }));

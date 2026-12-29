@@ -16,7 +16,7 @@ from .. import storage, transfer
 from ..auth import Viewer, require_admin, require_csrf
 from ..db import get_db
 from ..models import Schematic
-from ..services import Query, clean_tag_filters
+from ..services import Query, clean_tag_filters, parse_ids
 from ..templating import render
 
 router = APIRouter()
@@ -45,7 +45,7 @@ def export_many(ids: str = '', q: str = '', tag: list[str] = Param(default=[]), 
     query = Query(q=q.strip()[:100], tags=clean_tag_filters(tag), version=version.strip()[:16], format=format)
     picked = query.statement()
     if ids:
-        picked = picked.where(Schematic.id.in_([int(i) for i in ids.split(',') if i.isdecimal() and len(i) < 19]))
+        picked = picked.where(Schematic.id.in_(parse_ids(ids)))
     posts = db.scalars(picked.options(*transfer.LOAD).order_by(Schematic.created_at, Schematic.id)).all()
     if ids and not posts:
         raise HTTPException(404)

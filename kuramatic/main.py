@@ -15,7 +15,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from . import __version__, db, storage
 from .auth import LoginRequired, ensure_env_admin, get_viewer, login_url, needs_setup
 from .config import get_settings
-from .routes import accounts, admin, api, pages, pwa, transfer, uploads
+from .routes import accounts, admin, api, pages, pwa, tags, transfer, uploads
 from .templating import render
 
 log = logging.getLogger('kuramatic')
@@ -142,6 +142,7 @@ def create_app() -> FastAPI:
     app.include_router(uploads.router)
     app.include_router(api.router)
     app.include_router(pages.router)
+    app.include_router(tags.router)
     app.include_router(transfer.router)
     app.include_router(pwa.router)
 

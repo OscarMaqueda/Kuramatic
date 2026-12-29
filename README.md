@@ -44,7 +44,8 @@ Keep your <code>.litematic</code>, <code>.schem</code>, <code>.schematic</code> 
   author or an admin can delete. They need accounts (`KURAMATIC_AUTH=true`).
 - **Markdown description.** Drag photos to order them; the star picks the cover.
 - **Tags inside tags**: `farm/bone` and `farm/sugar` are both in `farm`. Choosing `farm` finds everything inside it and
-  shows its sub-tags to narrow it down.
+  shows its sub-tags to narrow it down. Administrators can rename a tag in the whole vault, or add and remove tags in all
+  the schematics they select.
 - **Search and filters**: text (accent-insensitive), tag, "works in version X" and format; sort by top rated.
 - **Export and import**: one schematic from its page; or, from the home page, the ones you pick, everything a search finds
   or the whole vault, as a `.zip` with a readable `posts.json`, the files and the photos. Importing it, here or in another vault,

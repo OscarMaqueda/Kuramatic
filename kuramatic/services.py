@@ -8,7 +8,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from urllib.parse import urlparse
 
-from sqlalchemy import Select, and_, func, or_, select
+from sqlalchemy import Select, and_, func, or_, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from . import images, models, storage, versions
@@ -29,6 +29,7 @@ SORTS = {
     'rating': (Schematic.rating_avg.desc().nulls_last(), Schematic.rating_count.desc(), Schematic.created_at.desc()),
 }
 COMMENT_MAX = 2000
+TAG_MAX = 40
 MAX_FILES = 20              # files in one schematic
 FORMATS = ('litematic', 'schem', 'schematic', 'nbt')
 
@@ -44,7 +45,7 @@ def slugify(text: str) -> str:
     return s[:120] or 'schematic'
 
 
-def clean_list(raw: str | list[str] | None, max_items: int = 20, max_len: int = 40) -> list[str]:
+def clean_list(raw: str | list[str] | None, max_items: int = 20, max_len: int = TAG_MAX) -> list[str]:
     """'farm, Redstone,farm , farm / bone' -> ['farm', 'Redstone', 'farm/bone'] (deduplicated case-insensitively)."""
     if raw is None:
         return []
@@ -125,7 +126,12 @@ def apply_fields(db: Session, s: Schematic, f: Fields) -> None:
     s.version_min, s.version_max = f.version_min or None, f.version_max or None
     s.version_min_key, s.version_max_key = versions.key(f.version_min), versions.key(f.version_max)
     s.tags = _upsert(db, Tag, f.tags)
-    s.search_text = fold(' '.join([f.name, f.author, f.description[:2000], ' '.join(f.tags),
+    index_text(s)
+
+
+def index_text(s: Schematic) -> None:
+    """What the search looks at. To be called whenever any of it changes."""
+    s.search_text = fold(' '.join([s.name, s.author, s.description[:2000], *(t.name for t in s.tags),
                                    *(f'{x.file_label} {x.file_name}' for x in s.files)]))
 
 
@@ -244,7 +250,7 @@ def clean_tag_filters(raw: list[str]) -> list[str]:
     """The tags asked for in a search: trimmed, without repeats (whatever the case), at most 10."""
     out: list[str] = []
     for t in raw:
-        t = t.strip()[:40]
+        t = t.strip()[:TAG_MAX]
         if t and t.lower() not in {o.lower() for o in out}:
             out.append(t)
     return out[:MAX_TAG_FILTERS]
@@ -322,6 +328,38 @@ def prune_unused(db: Session) -> None:
     """Forget tags no schematic uses any more."""
     db.execute(Tag.__table__.delete().where(~Tag.id.in_(select(schematic_tags.c.tag_id))))
     db.commit()
+
+
+def parse_ids(raw: str) -> list[int]:
+    """'3,8,12' -> [3, 8, 12], without anything that cannot be an id."""
+    return [int(i) for i in raw.split(',') if i.isdecimal() and len(i) < 19]
+
+
+def edit_tags(db: Session, ids: list[int], add: list[str], remove: list[str]) -> None:
+    """Add and take out tags in many schematics at once. Like rename_tag, it does not count as editing them."""
+    gone = {t.lower() for t in remove}
+    _retag(db, Schematic.id.in_(ids), lambda names: [n for n in names if n.lower() not in gone] + add)
+
+
+def rename_tag(db: Session, old: str, new: str) -> None:
+    """Give a tag another name in the whole vault, together with the tags inside it: 'farm' to 'mob' also makes
+    'farm/bone' 'mob/bone'. If the new name exists, both become one. ValueError if a name gets too long."""
+    names = {n: new + n[len(old):] for n in all_tags(db) if tag_inside(n, old)}
+    if any(len(n) > TAG_MAX for n in names.values()):
+        raise ValueError(new)
+    _retag(db, Schematic.tags.any(Tag.name.in_(list(names))), lambda tags: [names.get(n, n) for n in tags])
+    for name in names.values():                 # only its capitals changed: it is still the same row
+        db.execute(update(Tag).where(Tag.name == name).values(name=name))
+    db.commit()
+
+
+def _retag(db: Session, which, change) -> None:
+    for s in db.scalars(select(Schematic).where(which).options(selectinload(Schematic.tags),
+                                                               selectinload(Schematic.extra_files))).all():
+        s.tags = _upsert(db, Tag, clean_list(change([t.name for t in s.tags])))
+        index_text(s)
+    db.commit()
+    prune_unused(db)
 
 
 def summary_json(s: Schematic) -> dict:

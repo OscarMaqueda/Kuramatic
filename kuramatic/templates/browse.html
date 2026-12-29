@@ -66,9 +66,29 @@
   {% for key, label, href in pills %}
   <a class="pill pill-x" href="{{ href }}" title="{{ t('browse.remove_filter') }}" aria-label="{{ t('browse.remove_filter') }}: {{ label }}">{{ label }}<svg class="ic ic-sm" aria-hidden="true"><use href="#i-x"/></svg></a>
   {% endfor %}
+  {% if rename %}<button class="link pick-start" type="button" data-open-dialog="rename-dialog">{{ t('tags.rename') }}</button>{% endif %}
   <a class="link" href="/{{ '?sort=' ~ query.sort if query.sort != 'new' }}">{{ t('browse.clear') }}</a>
 </p>
 {% endif %}
+{% if rename %}
+<dialog id="rename-dialog" class="dialog">
+  <form method="post" action="/tags/rename">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <input type="hidden" name="old" value="{{ rename }}">
+    <h2>{{ t('tags.rename_title', name=rename) }}</h2>
+    <div class="field">
+      <label for="tag-new">{{ t('tags.new_name') }}</label>
+      <input id="tag-new" name="new" value="{{ rename }}" maxlength="{{ rename_max }}" pattern="[^,]*[^,#\/\s][^,]*" required list="all-tags" autocomplete="off">
+      <p class="hint">{{ t('tags.rename_hint') }}</p>
+    </div>
+    <div class="dialog-actions">
+      <button class="btn" type="button" data-close-dialog>{{ t('common.cancel') }}</button>
+      <button class="btn btn-accent" type="submit">{{ t('tags.rename') }}</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
+{% if all_tags %}<datalist id="all-tags">{% for tg in all_tags %}<option value="{{ tg }}">{% endfor %}</datalist>{% endif %}
 
 {% if rows %}
 <div class="grid" data-pick-grid>
@@ -78,8 +98,30 @@
 <div class="pick-bar" data-pick-bar hidden>
   <span role="status" data-pick-count="{{ t('transfer.selected', n='{n}') }}"></span>
   <a class="btn btn-accent btn-sm" data-pick-export href="/export" download><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>{{ t('transfer.export') }}</a>
+  <button class="btn btn-sm" type="button" data-pick-tags data-open-dialog="tags-dialog">{{ t('browse.tags') }}</button>
   <button class="btn btn-sm" type="button" data-pick-stop>{{ t('common.close') }}</button>
 </div>
+<dialog id="tags-dialog" class="dialog">
+  <form method="post" action="/tags">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <input type="hidden" name="next" value="{{ path_qs }}">
+    <input type="hidden" name="ids" data-pick-ids>
+    <h2>{{ t('tags.edit_title') }}</h2>
+    <div class="field">
+      <label for="tags-add">{{ t('tags.add') }}</label>
+      <input id="tags-add" name="add" list="all-tags" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="tags-remove">{{ t('tags.remove') }}</label>
+      <input id="tags-remove" name="remove" list="all-tags" autocomplete="off">
+      <p class="hint">{{ t('tags.edit_hint') }}</p>
+    </div>
+    <div class="dialog-actions">
+      <button class="btn" type="button" data-close-dialog>{{ t('common.cancel') }}</button>
+      <button class="btn btn-accent" type="submit">{{ t('browse.apply') }}</button>
+    </div>
+  </form>
+</dialog>
 {% endif %}
 {% if pages > 1 %}
 {# the first page, up to 4 on each side of this one, and the last; small screens leave out the ones at the sides #}
