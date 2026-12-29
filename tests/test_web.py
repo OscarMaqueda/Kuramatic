@@ -612,6 +612,35 @@ def test_sort_by_name_both_ways_and_remove_one_filter(make_client):
     assert 'href="/?q=a&amp;sort=name_desc"' in page and 'href="/?tag=Castle&amp;sort=name_desc"' in page
 
 
+def test_page_numbers(make_client, monkeypatch):
+    for module in ('services', 'routes.pages'):
+        monkeypatch.setattr(f'kuramatic.{module}.PAGE_SIZE', 1)
+    c = make_client()
+    setup_admin(c)
+    for i in range(12):
+        upload(c, name=f'Tower {i}', tags='Tower')
+
+    def pager(page):
+        """What it shows: numbers, [this page], … (a box to jump) and (…) (the same, only on small screens)."""
+        nav = re.search(r'<nav class="pager".*?</nav>', c.get(f'/?tag=Tower&page={page}').text, re.S).group(0)
+        out = []
+        for current, link, n, jump in re.findall(r'aria-current="page">(\d+)<|href="([^"]+)" aria-label="Page \d+ of 12">(\d+)<|<form class="pager-jump ([^"]*)"', nav):
+            if n:
+                assert link == ('/?tag=Tower' if n == '1' else f'/?tag=Tower&amp;page={n}')
+            out.append(f'[{current}]' if current else n or ('(…)' if jump else '…'))
+        assert nav.count('name="tag" value="Tower"') == nav.count('max="12"') == nav.count('<form')     # it keeps the search
+        assert ('rel="prev"' in nav, 'rel="next"' in nav) == (page > 1, page < 12)
+        return ' '.join(out)
+
+    assert pager(1) == '[1] 2 3 4 5 … 12'
+    assert pager(2) == '1 [2] 3 4 5 6 … 12'
+    assert pager(4) == '1 (…) 2 3 [4] 5 6 7 8 … 12'
+    assert pager(7) == '1 … 3 4 5 6 [7] 8 9 10 11 (…) 12'
+    assert pager(12) == '1 … 8 9 10 11 [12]'
+    monkeypatch.setattr('kuramatic.routes.pages.PAGE_SIZE', 12)
+    assert 'class="pager"' not in c.get('/').text
+
+
 def test_own_logo_from_the_data_folder(make_client, tmp_path):
     c = make_client()
     assert 'src="/static/img/logo.svg"' in c.get('/setup').text

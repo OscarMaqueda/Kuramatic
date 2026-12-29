@@ -795,7 +795,8 @@
         // a search or filter: the browser may do it itself if it cannot be shown in place
         const fallback = () => { form.dataset.noSwap = ''; form.requestSubmit(e.submitter || undefined); };
         url.search = new URLSearchParams([...data].filter(([, v]) => v !== '')).toString();
-        visit(url.href, { fallback, focus: focusOf(e.submitter || document.activeElement) });
+        // jumping to a page shows its top, like the links: the box, at the bottom, does not keep the focus
+        visit(url.href, { fallback, focus: form.closest('.pager') ? null : focusOf(e.submitter || document.activeElement) });
       } else {
         // a POST is never sent a second time on its own: when its answer cannot be shown, the form
         // stays as it is with a notice (and page scripts hear kuramatic:submit-failed)

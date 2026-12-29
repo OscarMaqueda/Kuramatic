@@ -93,7 +93,7 @@ def browse(request: Request, q: str = '', tag: list[str] = Param(default=[]), ve
         + ([('format', '.' + query.format, drop_url('format'))] if query.format else [])
     export_url = '/export' + url([(k, v) for k, v in params if k != 'sort'])[1:]
     return render(request, 'browse.html', export_url=export_url, rows=rows, total=total, query=query, pages=pages,
-                  page_url=page_url, tag_url=tag_url, tag_on=tag_on, pills=pills, tagless_url=drop_url('tag'),
+                  params=params, page_url=page_url, tag_url=tag_url, tag_on=tag_on, pills=pills, tagless_url=drop_url('tag'),
                   tag_bars=tag_bars(db, query.tags),
                   versions=versions.known_versions(), filtered=filtered)
 

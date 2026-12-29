@@ -121,6 +121,7 @@
  "browse.empty_public_help": "Cuando alguien suba una, aparecerá aquí.",
  "browse.files": "{n} archivos",
  "browse.format": "Formato",
+ "browse.jump": "Ir a la página",
  "browse.next": "Siguiente",
  "browse.no_results": "No hay nada así",
  "browse.no_results_help": "Prueba con otra palabra, tag o versión.",

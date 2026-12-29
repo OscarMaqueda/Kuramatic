@@ -1,5 +1,16 @@
 {% extends 'base.html' %}
 {% block title %}{{ (query.q ~ ' · ') if query.q }}{{ home_title }} · {{ settings.site_name }}{% endblock %}
+{# the pages between two numbers: a box that looks like "…" and takes the page to jump to #}
+{% macro page_jump(small_only=false) %}
+<form class="pager-jump {{ 'pager-small' if small_only }}" method="get" action="/">
+  {% for k, v in params %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+  <input type="number" name="page" min="1" max="{{ pages }}" required placeholder="…" title="{{ t('browse.jump') }}" aria-label="{{ t('browse.jump') }}" autocomplete="off">
+</form>
+{% endmacro %}
+{% macro page_arrow(n, icon, rel, label) %}
+{% if 1 <= n <= pages %}<a class="btn btn-ghost" href="{{ page_url(n) }}" rel="{{ rel }}" title="{{ label }}" aria-label="{{ label }}"><svg class="ic" aria-hidden="true"><use href="#{{ icon }}"/></svg></a>
+{% else %}<span class="btn btn-ghost pager-off" aria-hidden="true"><svg class="ic"><use href="#{{ icon }}"/></svg></span>{% endif %}
+{% endmacro %}
 {% block content %}
 <section class="browse-head">
   <div>
@@ -71,10 +82,17 @@
 </div>
 {% endif %}
 {% if pages > 1 %}
+{# the first page, up to 4 on each side of this one, and the last; small screens leave out the ones at the sides #}
+{% set left, right = [query.page - 4, 2]|max, [query.page + 4, pages - 1]|min %}
 <nav class="pager" aria-label="{{ t('browse.pages') }}">
-  {% if query.page > 1 %}<a class="btn btn-ghost" href="{{ page_url(query.page - 1) }}" rel="prev"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg>{{ t('browse.prev') }}</a>{% endif %}
-  <span class="muted">{{ t('browse.page_of', p=query.page, n=pages) }}</span>
-  {% if query.page < pages %}<a class="btn btn-ghost" href="{{ page_url(query.page + 1) }}" rel="next">{{ t('browse.next') }}<svg class="ic" aria-hidden="true"><use href="#i-right"/></svg></a>{% endif %}
+  {{ page_arrow(query.page - 1, 'i-left', 'prev', t('browse.prev')) }}
+  {% for n in [1] + range(left, right + 1)|list + [pages] %}
+  {% if n == pages and query.page < pages - 1 %}{{ page_jump(small_only=right == pages - 1) }}{% endif %}
+  {% if n == query.page %}<span class="btn btn-accent" aria-current="page">{{ n }}</span>
+  {% else %}<a class="btn btn-ghost {{ 'pager-side' if 1 < n < pages }}" href="{{ page_url(n) }}" aria-label="{{ t('browse.page_of', p=n, n=pages) }}">{{ n }}</a>{% endif %}
+  {% if n == 1 and query.page > 2 %}{{ page_jump(small_only=left == 2) }}{% endif %}
+  {% endfor %}
+  {{ page_arrow(query.page + 1, 'i-right', 'next', t('browse.next')) }}
 </nav>
 {% endif %}
 {% else %}

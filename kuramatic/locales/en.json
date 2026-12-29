@@ -121,6 +121,7 @@
  "browse.empty_public_help": "When someone uploads one, it shows up here.",
  "browse.files": "{n} files",
  "browse.format": "Format",
+ "browse.jump": "Go to page",
  "browse.next": "Next",
  "browse.no_results": "Nothing matches",
  "browse.no_results_help": "Try another word, tag or version.",
