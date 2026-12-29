@@ -172,6 +172,7 @@
  "detail.delete_title": "¿Borrar esta schematic?",
  "detail.detected": "Sus bloques piden al menos la {v}",
  "detail.download": "Descargar",
+ "detail.download_all": "Descargar todos",
  "detail.downloads": "Descargas",
  "detail.edit": "Editar",
  "detail.enlarge": "Ampliar foto",

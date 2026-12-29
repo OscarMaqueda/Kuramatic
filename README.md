@@ -30,7 +30,8 @@ Keep your <code>.litematic</code>, <code>.schem</code>, <code>.schematic</code> 
   (a build with pale oak cannot be pasted before 1.21.4). The `{1.21.4+} Name.nbt` naming convention is understood too.
   If that very file is already in the vault, it says where.
 - **Several files in one schematic**, for the variants of a build: upload them together, name them, drag them into order. The
-  page has a selector, and the 3D view, the size, the materials, the version and the download are those of the chosen one.
+  page has a selector, and the 3D view, the size, the materials, the version and the download are those of the chosen one. They can
+  also be downloaded all together, in a `.zip`.
 - **Material list**: items instead of blocks (beds count once, double slabs twice, water becomes
   buckets…), stacks and shulker boxes, the game's own inventory icons, filter and copy to clipboard. Tick off the ones you
   already have while you gather them; the browser remembers it.

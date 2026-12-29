@@ -172,6 +172,7 @@
  "detail.delete_title": "Delete this schematic?",
  "detail.detected": "Blocks need at least {v}",
  "detail.download": "Download",
+ "detail.download_all": "Download all",
  "detail.downloads": "Downloads",
  "detail.edit": "Edit",
  "detail.enlarge": "Enlarge photo",

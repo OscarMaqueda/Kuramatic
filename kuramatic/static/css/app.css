@@ -252,6 +252,8 @@ a.chip:hover { border-color: var(--line-2); background: var(--surface-3); }
 .detail-actions { display: flex; gap: 8px; align-items: center; }
 .detail-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; margin-bottom: 18px; }
 .variants { margin-bottom: 14px; }
+.variants .chips { align-items: center; }
+.variants .link { margin-left: 6px; }
 .variants .chip { height: 34px; padding: 0 14px; }
 .media { padding: 0; overflow: hidden; }
 .tabs { display: flex; gap: 4px; padding: 8px; border-bottom: 1px solid var(--line); }

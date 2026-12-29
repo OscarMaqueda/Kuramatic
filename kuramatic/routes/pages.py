@@ -4,6 +4,8 @@ from __future__ import annotations
 import math
 import os
 import tempfile
+import zipfile
+from typing import BinaryIO
 from urllib.parse import quote, urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Query as Param, Request
@@ -22,6 +24,7 @@ from ..services import (FORMATS, MAX_FILES, PAGE_SIZE, SORTS, TAG_MAX, Fields, Q
                         delete_comment as remove_comment, delete_schematic, prune_unused, rate,
                         same_file, search, set_files, tag_bars, tag_inside, user_rating)
 from ..templating import render
+from .transfer import zip_response
 from .uploads import analyze_upload, upload_owner_ok
 
 router = APIRouter()
@@ -228,11 +231,33 @@ def download(sid: int, file: str = '', viewer: Viewer = Depends(require_view), d
     path = storage.files_dir() / f.file_stored
     if not path.exists():
         raise HTTPException(404)
+    _count_download(db, s)
+    return FileResponse(path, media_type='application/octet-stream', filename=f.file_name,
+                        headers={'Cache-Control': 'private, no-store'})
+
+
+@router.get('/s/{sid}/files.zip')
+def download_all(sid: int, viewer: Viewer = Depends(require_view), db: Session = Depends(get_db)):
+    """All the files of a schematic; the ones with the same name are told apart by their number in the list."""
+    s = _load(db, sid)
+    names = [f.file_name.lower() for f in s.files]
+    entries = [(storage.files_dir() / f.file_stored, f.file_name if names.count(f.file_name.lower()) == 1 else f'{n}-{f.file_name}')
+               for n, f in enumerate(s.files, 1)]
+    if not all(path.exists() for path, _ in entries):
+        raise HTTPException(404)
+
+    def write(out: BinaryIO) -> None:
+        with zipfile.ZipFile(out, 'w') as z:    # not deflated: schematics are already compressed
+            for path, name in entries:
+                z.write(path, name)
+    _count_download(db, s)
+    return zip_response(s.slug, write)
+
+
+def _count_download(db: Session, s: Schematic) -> None:
     # counted in the database itself: downloads at the same time all count
     db.execute(update(Schematic).where(Schematic.id == s.id).values(downloads=Schematic.downloads + 1))
     db.commit()
-    return FileResponse(path, media_type='application/octet-stream', filename=f.file_name,
-                        headers={'Cache-Control': 'private, no-store'})
 
 
 @router.get('/s/{sid}/preview.krv')

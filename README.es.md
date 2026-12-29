@@ -33,7 +33,7 @@ Guarda tus <code>.litematic</code>, <code>.schem</code>, <code>.schematic</code>
   También entiende la convención `{1.21.4+} Nombre.nbt`. Si ese mismo archivo ya está en el vault, te dice dónde.
 - **Varios archivos en una misma schematic**, para las variantes de una construcción: se suben juntos, se les pone nombre y se
   ordenan arrastrando. La ficha tiene un selector, y la vista 3D, el tamaño, los materiales, la versión y la descarga son los
-  de la variante elegida.
+  de la variante elegida. También se pueden descargar todos juntos, en un `.zip`.
 - **Lista de materiales**: objetos en vez de bloques (la cama cuenta una vez, la losa doble
   dos, el agua son cubos…), con stacks y shulkers, los iconos del inventario del juego, filtro y botón de copiar. Puedes ir
   marcando los que ya tienes mientras los reúnes; se acuerda el navegador.

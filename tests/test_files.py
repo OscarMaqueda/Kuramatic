@@ -86,12 +86,27 @@ def test_each_file_has_its_own_view_and_download(make_client):
     assert on_disk() == (0, 0)
 
 
+def test_download_all_the_files(make_client):
+    c = make_client()
+    setup_admin(c)
+    sid = sid_of(publish(c, [(STONE, 'a'), (CHERRY, 'b')]))                       # both called farm.nbt
+    edit(c, sid, token=[*keys(c, sid), pend(c, PALE, 'Other.nbt')], file_label=['a', 'b', ''])
+    assert f'href="/s/{sid}/files.zip"' in c.get(f'/s/{sid}', follow_redirects=True).text
+    r = c.get(f'/s/{sid}/files.zip')
+    assert 'filename="swapper.zip"' in r.headers['content-disposition']
+    with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+        assert {n: z.read(n) for n in z.namelist()} == {'1-farm.nbt': STONE, '2-farm.nbt': CHERRY, 'Other.nbt': PALE}
+    assert c.get(f'/api/schematics/{sid}').json()['downloads'] == 1
+    c.cookies.clear()
+    assert c.get(f'/s/{sid}/files.zip').status_code == 303                        # a private vault
+
+
 def test_one_file_looks_as_always(make_client):
     c = make_client()
     setup_admin(c)
     loc = publish(c, [(PALE, '')])
     page = c.get(loc).text
-    assert 'data-keep-view' not in page and '?file=' not in page and '1.16+' in page      # the version that was typed
+    assert 'data-keep-view' not in page and 'files.zip' not in page and '?file=' not in page and '1.16+' in page      # the version that was typed
     assert 'badge-files' not in c.get('/').text
 
 

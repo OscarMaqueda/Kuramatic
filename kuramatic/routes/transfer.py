@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import shutil
 import tempfile
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
+from typing import BinaryIO
 
 from fastapi import APIRouter, Depends, HTTPException, Query as Param, Request
 from fastapi.concurrency import run_in_threadpool
@@ -23,9 +25,10 @@ router = APIRouter()
 IMPORT_PATH = '/import'
 
 
-def _zip(db: Session, posts: list[Schematic], name: str) -> StreamingResponse:
+def zip_response(name: str, write: Callable[[BinaryIO], None]) -> StreamingResponse:
+    """<name>.zip, with what `write` puts in it."""
     f = tempfile.TemporaryFile(dir=storage.tmp_dir())       # has no name: it goes away once closed
-    transfer.export_posts(db, posts, f)
+    write(f)
     size = f.tell()
     f.seek(0)
 
@@ -49,7 +52,7 @@ def export_many(ids: str = '', q: str = '', tag: list[str] = Param(default=[]), 
     posts = db.scalars(picked.options(*transfer.LOAD).order_by(Schematic.created_at, Schematic.id)).all()
     if ids and not posts:
         raise HTTPException(404)
-    return _zip(db, list(posts), f'kuramatic-{date.today()}')
+    return zip_response(f'kuramatic-{date.today()}', lambda f: transfer.export_posts(db, list(posts), f))
 
 
 @router.get('/s/{sid}/export')
@@ -57,7 +60,7 @@ def export_one(sid: int, viewer: Viewer = Depends(require_admin), db: Session = 
     s = db.get(Schematic, sid, options=transfer.LOAD)
     if s is None:
         raise HTTPException(404)
-    return _zip(db, [s], s.slug)
+    return zip_response(s.slug, lambda f: transfer.export_posts(db, [s], f))
 
 
 @router.get(IMPORT_PATH)

@@ -50,7 +50,8 @@
 {% if s.extra_files %}
 <nav class="variants" aria-label="{{ t('detail.files') }}">
   <ul class="chips">{% for x in s.files %}<li><a class="chip {{ 'chip-on' if x is sameas file }}" {% if x is sameas file %}aria-current="true"{% endif %} title="{{ x.file_name }}" data-keep-view
-    href="/s/{{ s.id }}-{{ s.slug }}{{ '?file=' ~ x.file_key if not loop.first }}">{{ x.file_title }}</a></li>{% endfor %}</ul>
+    href="/s/{{ s.id }}-{{ s.slug }}{{ '?file=' ~ x.file_key if not loop.first }}">{{ x.file_title }}</a></li>{% endfor %}
+    <li><a class="link" href="/s/{{ s.id }}/files.zip" download>{{ t('detail.download_all') }}</a></li></ul>
 </nav>
 {% endif %}
 
