@@ -269,7 +269,7 @@
  "form.photo_too_big": "Cada foto debe pesar menos de {mb} MB.",
  "form.photos": "Fotos",
  "form.photos_again": "Las fotos no se guardan si hay un error: vuelve a añadirlas.",
- "form.photos_help": "PNG, JPG, WebP o GIF · hasta {n} fotos de {mb} MB",
+ "form.photos_help": "PNG, JPG, WebP, AVIF o GIF · hasta {n} fotos de {mb} MB",
  "form.photos_order": "Arrastra para ordenarlas. La primera es la portada; pulsa la estrella para elegir otra.",
  "form.publish": "Guardar en el vault",
  "form.remove": "Quitar",

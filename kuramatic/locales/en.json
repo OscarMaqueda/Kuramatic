@@ -269,7 +269,7 @@
  "form.photo_too_big": "Each photo must be under {mb} MB.",
  "form.photos": "Photos",
  "form.photos_again": "Photos are not kept after an error: add them again.",
- "form.photos_help": "PNG, JPG, WebP or GIF · up to {n} photos of {mb} MB",
+ "form.photos_help": "PNG, JPG, WebP, AVIF or GIF · up to {n} photos of {mb} MB",
  "form.photos_order": "Drag to reorder. The first one is the cover; press the star to pick another.",
  "form.publish": "Save to the vault",
  "form.remove": "Remove",

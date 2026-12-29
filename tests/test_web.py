@@ -1,5 +1,6 @@
 """The web app end to end: setup, auth modes, uploads, permissions, search, API."""
 import gzip
+import io
 import re
 
 from PIL import Image
@@ -82,6 +83,17 @@ def test_photos_lose_their_gps_metadata(make_client, tmp_path):
     with Image.open(full) as im:
         assert im.format == 'WEBP'
         assert not im.info.get('exif')
+
+
+def test_avif_photos(make_client, tmp_path):
+    out = io.BytesIO()
+    Image.new('RGB', (64, 48), (200, 10, 10)).save(out, 'AVIF')
+    c = make_client()
+    setup_admin(c)
+    upload(c, photos=[out.getvalue()])
+    photo = next(p for p in (tmp_path / 'data' / 'photos').iterdir() if 'thumb' not in p.name)
+    with Image.open(photo) as img:
+        assert img.format == 'WEBP' and img.size == (64, 48) and img.getpixel((30, 20))[0] > 150
 
 
 def test_public_mode_lets_visitors_browse_but_not_upload(make_client):

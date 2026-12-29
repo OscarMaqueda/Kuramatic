@@ -72,7 +72,7 @@
         {% endfor %}
         <li class="photo-add">
           <label class="dropzone dropzone-tile {{ 'is-error' if errors.get('photos') }}" data-dropzone="photos">
-            <input type="file" name="photos" accept="image/png,image/jpeg,image/webp,image/gif" multiple data-photos-input>
+            <input type="file" name="photos" accept="image/png,image/jpeg,image/webp,image/avif,image/gif" multiple data-photos-input>
             <svg class="ic ic-lg" aria-hidden="true"><use href="#i-plus"/></svg>
             <strong>{{ t('form.add_photos') }}</strong>
             <span class="muted small" data-photos-help>{{ t('form.photos_help', n=max_photos, mb=max_photo_mb) }}</span>

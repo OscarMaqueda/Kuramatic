@@ -9,7 +9,7 @@ from . import storage
 
 Image.MAX_IMAGE_PIXELS = 60_000_000          # refuse decompression bombs
 FULL, THUMB = 2048, 640
-ALLOWED = {'JPEG', 'PNG', 'WEBP', 'GIF', 'BMP'}
+ALLOWED = {'JPEG', 'PNG', 'WEBP', 'AVIF', 'GIF', 'BMP'}
 
 
 class PhotoError(ValueError):
