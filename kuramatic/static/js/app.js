@@ -776,7 +776,9 @@
         visit(url.href, { carry: true, keepScroll: true, push: false, hash: location.hash, focus: { sel: '.lang[data-menu]' } });
         return;
       }
-      visit(url.href);
+      // another file of the same schematic: same tab, scroll and drafts, and "back" still leaves the page
+      if (a.dataset.keepView != null) visit(url.href, { carry: true, keepScroll: true, push: false, focus: { sel: '[data-keep-view][aria-current]' } });
+      else visit(url.href);
     });
 
     // forms that nothing else took care of: GET (search, filters) and POST (login, upload, edit...)

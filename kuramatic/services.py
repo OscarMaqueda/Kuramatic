@@ -12,7 +12,8 @@ from sqlalchemy import Select, and_, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from . import images, models, storage, versions
-from .models import Comment, Photo, Rating, Schematic, Tag, User, schematic_tags
+from .models import (FILE_COLUMNS, Comment, Photo, Rating, Schematic, SchematicFile, StoredFile, Tag, User,
+                     schematic_tags)
 from .schematic.analyze import Analysis
 
 PAGE_SIZE = 24
@@ -28,6 +29,7 @@ SORTS = {
     'rating': (Schematic.rating_avg.desc().nulls_last(), Schematic.rating_count.desc(), Schematic.created_at.desc()),
 }
 COMMENT_MAX = 2000
+MAX_FILES = 20              # files in one schematic
 FORMATS = ('litematic', 'schem', 'schematic', 'nbt')
 
 
@@ -124,7 +126,7 @@ def apply_fields(db: Session, s: Schematic, f: Fields) -> None:
     s.version_min_key, s.version_max_key = versions.key(f.version_min), versions.key(f.version_max)
     s.tags = _upsert(db, Tag, f.tags)
     s.search_text = fold(' '.join([f.name, f.author, f.description[:2000], ' '.join(f.tags),
-                                   s.file_name or '']))
+                                   *(f'{x.file_label} {x.file_name}' for x in s.files)]))
 
 
 def stage_upload(data: bytes, filename: str, result: Analysis, uid: int | None) -> str:
@@ -141,37 +143,48 @@ def stage_upload(data: bytes, filename: str, result: Analysis, uid: int | None) 
     return token
 
 
-def attach_file(s: Schematic, token: str) -> str | None:
-    """Move a pending upload (file + preview + analysis) onto a schematic. Returns the name of the
-    file it replaces, for the caller to delete once the change is saved."""
+def attach_file(f: StoredFile, token: str) -> None:
+    """Move a pending upload (file + preview + analysis) onto a schematic or one of its other files."""
     meta = storage.read_pending(token)
     d = storage.pending_dir(token)
     if not meta or not d:
         raise FileNotFoundError(token)
     info = meta['info']
-    old = s.file_stored if s.file_stored else None
     stored = storage.new_id()
     shutil.move(str(d / 'schematic.bin'), storage.files_dir() / stored)
-    s.file_stored = stored
-    s.file_name = meta['filename']
-    s.file_format = info['format']
-    s.file_size = meta['size']
-    s.file_sha256 = info['sha256']
-    s.data_version = info.get('data_version')
-    s.size_x, s.size_y, s.size_z = info['size']
-    s.block_count = info['blocks']
-    s.detected_version = (info.get('min_version') or {}).get('version')
-    s.analysis_json = json.dumps(info, separators=(',', ':'))
-    s.has_preview = (d / 'preview.krv.gz').exists()
-    return old
+    f.file_stored = stored
+    f.file_name = meta['filename']
+    f.file_format = info['format']
+    f.file_size = meta['size']
+    f.file_sha256 = info['sha256']
+    f.data_version = info.get('data_version')
+    f.size_x, f.size_y, f.size_z = info['size']
+    f.block_count = info['blocks']
+    f.detected_version = (info.get('min_version') or {}).get('version')
+    f.analysis_json = json.dumps(info, separators=(',', ':'))
+    f.has_preview = (d / 'preview.krv.gz').exists()
+    if f.has_preview:
+        shutil.move(str(d / 'preview.krv.gz'), storage.preview_path(stored))
 
 
-def place_preview(s: Schematic, token: str) -> None:
-    d = storage.pending_dir(token)
-    if d and (d / 'preview.krv.gz').exists():
-        shutil.move(str(d / 'preview.krv.gz'), storage.preview_path(s.id))
-    else:
-        storage.safe_unlink(storage.preview_path(s.id))
+def set_files(s: Schematic, wanted: list[tuple[str, str]]) -> list[str]:
+    """Leave a schematic with these files and no others, in this order (the first is the main one). Each
+    is (source, label): 'e:<stored>' for one it already has, or the token of a pending upload. Returns the
+    stored names it stops using, for the caller to delete once the change is saved."""
+    have = {f'e:{f.file_stored}': {c: getattr(f, c) for c in FILE_COLUMNS} for f in s.files if f.file_stored}
+    slots = [*s.files, *(SchematicFile() for _ in wanted)][:len(wanted)]
+    for i, (f, (source, label)) in enumerate(zip(slots, wanted)):
+        if source in have:
+            for column, value in have[source].items():
+                setattr(f, column, value)
+        else:
+            attach_file(f, source)
+        f.file_label = label.strip()[:60]
+        if i:
+            f.position = i
+    s.extra_files = slots[1:]
+    used = {f.file_stored for f in slots}
+    return [stored for stored in (key[2:] for key in have) if stored not in used]
 
 
 def add_photos(db: Session, s: Schematic, blobs: list[bytes]) -> list[Photo | None]:
@@ -213,12 +226,13 @@ def order_photos(s: Schematic, added: list[Photo | None], order: str) -> None:
 
 def delete_schematic(db: Session, s: Schematic) -> None:
     photos = [p.stored for p in s.photos]
-    files = [storage.files_dir() / s.file_stored, storage.preview_path(s.id), *storage.old_previews(s.id)]
+    files = [f.file_stored for f in s.files]
     db.delete(s)
     db.commit()                                 # the files go only once the entry is really gone
     for stored in photos:
         images.delete_photo(stored)
-    storage.safe_unlink(*files)
+    for stored in files:
+        storage.delete_file(stored)
 
 
 # ---------------------------------------------------------------- browsing
@@ -254,7 +268,8 @@ class Query:
                 select(schematic_tags.c.schematic_id).join(Tag)
                 .where(or_(Tag.name == tag, Tag.name.startswith(tag + '/', autoescape=True)))))
         if self.format in FORMATS:
-            stmt = stmt.where(Schematic.file_format == self.format)
+            stmt = stmt.where(or_(Schematic.file_format == self.format,
+                                  Schematic.extra_files.any(SchematicFile.file_format == self.format)))
         k = versions.key(self.version)
         if k:
             stmt = stmt.where(and_(Schematic.version_min_key.is_not(None), Schematic.version_min_key <= k,
@@ -268,7 +283,7 @@ def search(db: Session, query: Query) -> tuple[list[Schematic], int]:
     order = SORTS.get(query.sort, SORTS['new'])
     page = max(1, query.page)
     rows = db.scalars(stmt.options(selectinload(Schematic.photos), selectinload(Schematic.tags),
-                                   selectinload(Schematic.owner))
+                                   selectinload(Schematic.owner), selectinload(Schematic.extra_files))
                       .order_by(*order).offset((page - 1) * PAGE_SIZE).limit(PAGE_SIZE)).all()
     return list(rows), total
 
@@ -325,6 +340,10 @@ def summary_json(s: Schematic) -> dict:
         'downloads': s.downloads,
         'rating': round(s.rating_avg, 2) if s.rating_avg is not None else None, 'rating_count': s.rating_count,
         'photos': [f'/photos/{p.stored}.webp' for p in s.photos],
+        # all of them, the main one (the one above) first; /s/<id>/download?file=<key> gets each one
+        'files': [{'key': f.file_key, 'label': f.file_label or None, 'format': f.file_format, 'file_name': f.file_name,
+                   'file_size': f.file_size, 'size': [f.size_x, f.size_y, f.size_z], 'blocks': f.block_count,
+                   'detected_min_version': f.detected_version} for f in s.files],
         'created_at': s.created_at.isoformat() + 'Z', 'updated_at': s.updated_at.isoformat() + 'Z',
     }
 

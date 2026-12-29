@@ -16,6 +16,7 @@
     <span class="badge badge-format">{{ s.file_format }}</span>
     {% set vl = version_label(s.version_min, s.version_max) %}
     {% if vl %}<span class="badge badge-version">{{ vl }}</span>{% endif %}
+    {% if s.extra_files %}<span class="badge badge-files">{{ t('browse.files', n=s.files|length) }}</span>{% endif %}
   </a>
   <div class="card-body">
     <h2 class="card-title"><a href="/s/{{ s.id }}-{{ s.slug }}">{{ s.name }}</a></h2>

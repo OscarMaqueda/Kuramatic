@@ -31,6 +31,9 @@ Guarda tus <code>.litematic</code>, <code>.schem</code>, <code>.schematic</code>
   - lo más útil: la **versión mínima que piden sus bloques**. Una construcción con pale oak no se puede pegar antes de la 1.21.4.
 
   También entiende la convención `{1.21.4+} Nombre.nbt`.
+- **Varios archivos en una misma schematic**, para las variantes de una construcción: se suben juntos, se les pone nombre y se
+  ordenan arrastrando. La ficha tiene un selector, y la vista 3D, el tamaño, los materiales, la versión y la descarga son los
+  de la variante elegida.
 - **Lista de materiales**: objetos en vez de bloques (la cama cuenta una vez, la losa doble
   dos, el agua son cubos…), con stacks y shulkers, los iconos del inventario del juego, filtro y botón de copiar.
 - **Vista 3D en el navegador** con los modelos y texturas reales de cada bloque (escaleras, vallas, camas, cofres,
@@ -157,9 +160,10 @@ el `.zip`, `posts.json` lista los posts y dice cuáles son sus archivos:
 ```
 
 Solo hacen falta `name` y `file`, así que también puedes escribir uno a mano para añadir muchas schematics de golpe; el
-tamaño, los materiales y la versión mínima se leen de cada archivo.
+tamaño, los materiales y la versión mínima se leen de cada archivo. Un post con varios archivos lleva `files` en vez de
+`file`, con el principal primero: `"files": [{"file": "mini.litematic", "label": "Mini"}, {"file": "grande.litematic", "label": "Grande"}]`.
 
-- Un post con el mismo nombre y el mismo archivo que otro del vault se salta, no se actualiza.
+- Un post con el mismo nombre y los mismos archivos que otro del vault se salta, no se actualiza.
 - Las valoraciones, los comentarios y quién subió cada una se asignan por nombre de usuario: crea antes las cuentas que
   falten. Si no, esos comentarios salen sin nombre, esas valoraciones se quedan fuera y esos posts son de quien importa.
 - Las cuentas, las contraseñas y la configuración no se exportan: para una copia completa, ver Copias de seguridad.

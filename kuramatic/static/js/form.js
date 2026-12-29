@@ -11,11 +11,9 @@ window.Kuramatic.onPage(carry => {
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const i18n = JSON.parse($('#form-i18n')?.textContent || '{}');
   const csrf = form.querySelector('[name=csrf_token]').value;
-  const tokenInput = $('[data-token]', form);
   const kept_ = carry.upload || null;
   let lastInfo = null;
   if (kept_) {
-    tokenInput.value = kept_.token || tokenInput.value;
     $$('[data-chip-input] input[type=hidden]', form).forEach((h, i) => { if (kept_.chips?.[i] != null) h.value = kept_.chips[i]; });
   }
   const maxMb = +form.dataset.maxMb, maxPhotos = +form.dataset.maxPhotos, maxPhotoMb = +form.dataset.maxPhotoMb;
@@ -55,7 +53,24 @@ window.Kuramatic.onPage(carry => {
     return { box, add, get items() { return items; } };
   });
 
-  // ------------------------------------------------------------ schematic file
+  // ------------------------------------------------------------ drag to reorder (files and photos)
+  let dragged = null;
+  function draggable(li, done, vertical) {
+    // not from its text box: there, dragging selects text
+    li.addEventListener('pointerdown', e => { li.draggable = !e.target.closest('input:not([type=checkbox])'); });
+    li.addEventListener('dragstart', e => { dragged = li; li.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
+    li.addEventListener('dragend', () => { li.classList.remove('dragging'); dragged = null; done(); });
+    li.addEventListener('dragover', e => {
+      if (!dragged || dragged === li || dragged.parentNode !== li.parentNode) return;
+      e.preventDefault();
+      const r = li.getBoundingClientRect();
+      const after = vertical ? e.clientY > r.top + r.height / 2 : e.clientX > r.left + r.width / 2;
+      li.parentNode.insertBefore(dragged, after ? li.nextSibling : li);
+    });
+    li.addEventListener('drop', e => e.preventDefault());
+  }
+
+  // ------------------------------------------------------------ schematic files: one list, first = main
   const fileInput = $('[data-file-input]', form);
   const zone = fileInput.closest('.dropzone');
   const analysisBox = $('[data-analysis]', form);
@@ -73,7 +88,78 @@ window.Kuramatic.onPage(carry => {
   const cleanName = fn => fn.replace(/\.(litematic|schem|schematic|nbt)$/i, '').replace(/\{[^}]*\}/g, '').replace(/\([^)]*\)$/, '')
     .replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
 
-  const showAnalysis = info => {
+  const fileList = $('[data-file-list]', form);
+  const infos = new Map();                     // row -> what was found in the file, for the ones uploaded now
+  const rows = () => [...fileList.children];
+  const keptRows = () => rows().filter(li => !li.classList.contains('is-removed'));
+  const vmin = $('[data-auto="version_min"]', form);
+  let lowest = '';
+  // the minimum version is the lowest of the files, unless something else was typed
+  const syncFiles = () => {
+    rows().forEach(li => li.classList.toggle('is-main', li === keptRows()[0]));
+    const was = lowest;
+    lowest = keptRows().map(li => li.dataset.version).filter(Boolean)
+      .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))[0] || '';
+    if (lowest && (!vmin.value.trim() || vmin.value.trim() === was)) vmin.value = lowest;
+    $('[data-thumbnail-option]', form).hidden = !keptRows().some(li => 'thumbnail' in li.dataset);
+  };
+  const setInfo = (li, info) => { infos.set(li, info); $('[data-file-view]', li).hidden = !info.preview_url; };
+  const addRow = info => {
+    const li = $('#file-template').content.firstElementChild.cloneNode(true);
+    li.dataset.key = $('[name=token]', li).value = $('[name=file_delete]', li).value = info.token;
+    li.dataset.version = info.filename_version?.[0] || info.min_version?.version || '';
+    if (info.thumbnail_url) li.dataset.thumbnail = '';
+    $('[data-file-about]', li).textContent = [info.filename, info.size.join(' × '), li.dataset.version && `${li.dataset.version}+`]
+      .filter(Boolean).join(' · ');
+    setInfo(li, info);
+    fileList.append(li);
+    draggable(li, syncFiles, true);
+    return li;
+  };
+  const zoneError = msg => { zone.classList.toggle('is-error', !!msg); zoneLabel.textContent = msg || zoneText; };
+  fileList.addEventListener('click', e => {
+    const li = e.target.closest('.file-item');
+    if (e.target.closest('[data-file-view]')) showAnalysis(infos.get(li));
+    else if (e.target.closest('[data-file-main]')) {
+      li.classList.remove('is-removed');
+      $('[name=file_delete]', li).checked = false;
+      fileList.prepend(li);
+      syncFiles();
+    }
+  });
+  fileList.addEventListener('change', e => {
+    const del = e.target.closest('[name=file_delete]');
+    if (!del) return;
+    if (del.checked && keptRows().length <= 1) { del.checked = false; zoneError(fileList.dataset.msgLast); return; }
+    del.closest('.file-item').classList.toggle('is-removed', del.checked);
+    zoneError('');
+    syncFiles();
+  });
+  rows().forEach(li => draggable(li, syncFiles, true));
+  if (kept_) {
+    // the rows from before the swap, in the same order and with their names and "remove" marks
+    const byKey = new Map(rows().map(li => [li.dataset.key, li]));
+    for (const it of kept_.files) {
+      const li = byKey.get(it.key) || (it.info && addRow(it.info));
+      if (!li) continue;
+      if (it.info) setInfo(li, it.info);
+      $('[name=file_label]', li).value = it.label;
+      $('[name=file_delete]', li).checked = it.removed;
+      li.classList.toggle('is-removed', it.removed);
+      fileList.append(li);
+    }
+  }
+  syncFiles();
+
+  // fill the empty fields: file metadata first, then what its name says
+  const fillFrom = info => {
+    fill('name', info.name || cleanName(info.filename));
+    fill('author', info.author);
+    fill('description', info.description);
+    fill('version_max', info.filename_version?.[1]);
+  };
+
+  function showAnalysis(info) {
     lastInfo = info;
     const tpl = $('#analysis-template').content.cloneNode(true);
     const set = (k, v) => { const el = tpl.querySelector(`[data-a="${k}"]`); if (el) el.textContent = v; };
@@ -95,20 +181,13 @@ window.Kuramatic.onPage(carry => {
     analysisBox.replaceChildren(tpl);
     analysisBox.hidden = false;
 
-    // fill the empty fields: file metadata first, then the {1.21.4+} naming convention, then detection
-    fill('name', info.name || cleanName(info.filename));
-    fill('author', info.author);
-    fill('description', info.description);
-    const [fnMin, fnMax] = info.filename_version || [];
-    fill('version_min', fnMin || mv.version);
-    fill('version_max', fnMax);
+    const fnMin = info.filename_version?.[0];
     const hint = $('[data-version-hint]', form);
     if (hint && mv.version) {
       hint.hidden = false;
       hint.textContent = fnMin && fnMin !== mv.version ? `${i18n.from_name} ${fnMin} · ${i18n.because.toLowerCase()} → ${mv.version}` : '';
       hint.hidden = !hint.textContent;
     }
-    $('[data-thumbnail-option]', form).hidden = !info.thumbnail_url;
 
     viewBox.replaceChildren();
     if (info.preview_url) {
@@ -119,39 +198,52 @@ window.Kuramatic.onPage(carry => {
       $('[data-capture-hint]', form).hidden = false;
       window.KuramaticViewer?.mount(v);
     }
-  };
+  }
 
-  fileInput.addEventListener('change', () => {
-    const file = fileInput.files[0];
-    if (!file) return;
-    if (file.size > maxMb * 1024 * 1024) { zoneLabel.textContent = form.dataset.msgTooBig; zone.classList.add('is-error'); return; }
-    zone.classList.remove('is-error');
-    zone.classList.add('busy');
-    zoneLabel.textContent = form.dataset.msgAnalyzing;
+  // analyse one file: its info, or {error: message}
+  const upload = (file, label) => new Promise(done => {
+    if (file.size > maxMb * 1024 * 1024) { done({ error: form.dataset.msgTooBig }); return; }
     const body = new FormData();
     body.append('file', file);
     const xhr = new XMLHttpRequest();
     xhr.open('POST', '/api/uploads');
     xhr.setRequestHeader('X-CSRF-Token', csrf);
     xhr.upload.onprogress = e => {
-      if (e.lengthComputable) zoneLabel.textContent = `${form.dataset.msgAnalyzing} ${Math.round(e.loaded / e.total * 100)}%`;
+      if (e.lengthComputable) zoneLabel.textContent = `${label} ${Math.round(e.loaded / e.total * 100)}%`;
     };
     xhr.onload = () => {
-      zone.classList.remove('busy');
       let res = {};
       try { res = JSON.parse(xhr.responseText); } catch (e) { /* not JSON */ }
-      if (xhr.status === 200 && res.token) {
-        tokenInput.value = res.token;
-        fileInput.value = '';                 // the file is already on the server
-        zoneLabel.textContent = zoneText;
-        showAnalysis(res);
-      } else {
-        zone.classList.add('is-error');
-        zoneLabel.textContent = res.message || ((xhr.status === 413 ? form.dataset.msgTooBig : form.dataset.msgFailed) + (res.detail ? ` — ${res.detail}` : ''));
-      }
+      if (xhr.status === 200 && res.token) done(res);
+      else done({ error: res.message || ((xhr.status === 413 ? form.dataset.msgTooBig : form.dataset.msgFailed) + (res.detail ? ` — ${res.detail}` : '')) });
     };
-    xhr.onerror = () => { zone.classList.remove('busy'); zone.classList.add('is-error'); zoneLabel.textContent = form.dataset.msgFailed; };
+    xhr.onerror = () => done({ error: form.dataset.msgFailed });
     xhr.send(body);
+  });
+
+  fileInput.addEventListener('change', async () => {
+    const picked = [...fileInput.files];
+    if (!picked.length) return;
+    fileInput.value = '';                     // they are sent one by one, not with the form
+    zoneError('');
+    zone.classList.add('busy');
+    submit.disabled = true;                   // saving halfway would leave files out
+    const errors = [];
+    let first = null;
+    for (const [i, file] of picked.entries()) {
+      if (keptRows().length >= +fileList.dataset.max) { errors.push(fileList.dataset.msgMax); break; }
+      const label = form.dataset.msgAnalyzing + (picked.length > 1 ? ` ${i + 1}/${picked.length}` : '');
+      zoneLabel.textContent = label;
+      const info = await upload(file, label);
+      if (info.error) { errors.push(picked.length > 1 ? `${file.name}: ${info.error}` : info.error); continue; }
+      first ||= info;
+      addRow(info);
+      syncFiles();
+    }
+    submit.disabled = false;
+    zone.classList.remove('busy');
+    zoneError(errors.join('\n'));
+    if (first) { fillFrom(first); showAnalysis(first); }
   });
 
   // ------------------------------------------------------------ photos: one grid, first = cover
@@ -223,7 +315,7 @@ window.Kuramatic.onPage(carry => {
     li.append(img, cover, fresh, actions);
     files.set(li, file);
     grid.insertBefore(li, addTile);
-    draggable(li);
+    draggable(li, sync);
   };
   const addPhotos = picked => {
     for (const f of picked) {
@@ -273,21 +365,7 @@ window.Kuramatic.onPage(carry => {
     grid.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
 
-  // ------------------------------------------------------------ drag to reorder
-  let dragged = null;
-  function draggable(li) {
-    li.addEventListener('dragstart', e => { dragged = li; li.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
-    li.addEventListener('dragend', () => { li.classList.remove('dragging'); dragged = null; sync(); });
-    li.addEventListener('dragover', e => {
-      if (!dragged || dragged === li) return;
-      e.preventDefault();
-      const r = li.getBoundingClientRect();
-      const after = e.clientX > r.left + r.width / 2;
-      grid.insertBefore(dragged, after ? li.nextSibling : li);
-    });
-    li.addEventListener('drop', e => e.preventDefault());
-  }
-  items().forEach(draggable);
+  items().forEach(li => draggable(li, sync));
   if (kept_) {
     // photos from before the swap: saved ones keep their "remove" mark, new ones come back, same order
     const byKey = new Map(items().map(li => [li.dataset.key, li]));
@@ -308,7 +386,8 @@ window.Kuramatic.onPage(carry => {
   }
   sync();
   window.Kuramatic.onLeave(() => ({ upload: {
-    token: tokenInput.value,
+    files: rows().map(li => ({ key: li.dataset.key, label: $('[name=file_label]', li).value, info: infos.get(li) || null,
+                               removed: li.classList.contains('is-removed') })),
     info: lastInfo,
     chips: $$('[data-chip-input] input[type=hidden]', form).map(h => h.value),
     photos: items().map(li => ({ key: li.dataset.key, file: files.get(li) || null, removed: li.classList.contains('is-removed') })),

@@ -4,6 +4,19 @@
 <script type="module" src="/static/js/viewer.js?v={{ version }}"></script>
 <script src="/static/js/form.js?v={{ version }}" defer></script>
 {% endblock %}
+{% macro file_row(r, main=false) %}
+<li class="file-item {{ 'is-main' if main }} {{ 'is-removed' if r.removed }}" draggable="true" data-key="{{ r.key }}" data-version="{{ r.version or '' }}" {{ 'data-thumbnail' if r.thumbnail }}>
+  <input type="hidden" name="token" value="{{ r.key }}">
+  <span class="file-text">
+    <input class="file-label" name="file_label" value="{{ r.label }}" maxlength="60" placeholder="{{ t('form.file_label') }}" aria-label="{{ t('form.file_label') }}" autocomplete="off">
+    <span class="file-about"><span class="badge-main">{{ t('form.main_file') }}</span> <span data-file-about>{{ r.name }}{% if r.size %} · {{ r.size|join(' × ') }}{% endif %}{% if r.version %} · {{ r.version }}+{% endif %}</span></span>
+    <span class="file-removed">{{ t('form.will_remove') }}</span>
+  </span>
+  <button class="photo-btn" type="button" data-file-view hidden title="{{ t('form.view_file') }}" aria-label="{{ t('form.view_file') }}"><svg class="ic" aria-hidden="true"><use href="#i-cube"/></svg></button>
+  <button class="photo-btn" type="button" data-file-main title="{{ t('form.make_main') }}" aria-label="{{ t('form.make_main') }}"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg></button>
+  <label class="photo-btn photo-btn-del" title="{{ t('form.remove') }}"><input type="checkbox" name="file_delete" value="{{ r.key }}" {{ 'checked' if r.removed }}><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg><span class="sr-only">{{ t('form.remove') }}</span></label>
+</li>
+{% endmacro %}
 {% block content %}
 <nav class="crumbs"><a href="{{ '/s/' ~ s.id ~ '-' ~ s.slug if s else '/' }}"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg>{{ t('common.back') }}</a></nav>
 <h1 class="page-title">{{ t('form.edit_title', name=s.name) if s else t('form.upload_title') }}</h1>
@@ -21,35 +34,23 @@
       data-msg-too-big="{{ t('error.too_big') }}" data-msg-analyzing="{{ t('form.analyzing') }}" data-msg-failed="{{ t('error.bad_schematic') }}"
       data-msg-photo-big="{{ t('form.photo_too_big', mb=max_photo_mb) }}" data-msg-max-photos="{{ t('form.max_photos', n=max_photos) }}">
   <input type="hidden" name="csrf_token" value="{{ csrf }}">
-  <input type="hidden" name="token" value="{{ token }}" data-token>
 
   <div class="form-grid">
     <div class="form-side">
     <section class="panel form-file">
-      <h2 class="panel-title"><span class="step">1</span>{{ t('form.file') }}{% if not s %} <span class="req" aria-hidden="true">*</span>{% endif %}</h2>
-      {% if s %}
-      <p class="current-file"><svg class="ic" aria-hidden="true"><use href="#i-cube"/></svg>
-        <span class="truncate">{{ s.file_name }}</span><span class="muted">{{ s.file_size|filesize(t) }}</span></p>
-      {% endif %}
+      <h2 class="panel-title"><span class="step">1</span>{{ t('form.file') }} <span class="req" aria-hidden="true">*</span></h2>
+      <ul class="file-list" data-file-list data-max="{{ max_files }}" data-msg-max="{{ t('form.max_files', n=max_files) }}" data-msg-last="{{ t('form.last_file') }}">
+        {% for r in rows %}{{ file_row(r, loop.first) }}{% endfor %}
+      </ul>
+      <p class="hint file-hint">{{ t('form.files_order') }}</p>
       <label class="dropzone {{ 'is-error' if errors.get('file') }}" data-dropzone="file">
-        <input type="file" name="file" accept=".litematic,.schem,.schematic,.nbt" data-file-input>
+        <input type="file" name="file" accept=".litematic,.schem,.schematic,.nbt" multiple data-file-input>
         <svg class="ic ic-lg" aria-hidden="true"><use href="#i-upload"/></svg>
-        <strong>{{ t('form.replace_file') if s else t('form.drop_file') }}</strong>
+        <strong>{{ t('form.add_files') if s else t('form.drop_file') }}</strong>
         <span class="muted">.litematic · .schem · .schematic · .nbt — {{ t('form.max_mb', mb=max_upload_mb) }}</span>
       </label>
-      {% if errors.get('file') %}<p class="field-error">{{ t(errors.file, mods=errors.get('file_detail', '')) }}</p>{% endif %}
-      <div class="analysis" data-analysis {{ 'hidden' if not pending }}>
-        {% if pending %}{% set info = pending.info %}
-        <p class="analysis-ok"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>
-          <span class="truncate">{{ pending.filename }}</span></p>
-        <dl class="facts-list compact">
-          <div><dt>{{ t('detail.format') }}</dt><dd>.{{ info.format }}</dd></div>
-          <div><dt>{{ t('detail.size') }}</dt><dd class="mono">{{ info.size|join(' × ') }}</dd></div>
-          <div><dt>{{ t('detail.blocks') }}</dt><dd>{{ t.number(info.blocks) }}</dd></div>
-          {% if info.min_version.version %}<div><dt>{{ t('form.detected_min') }}</dt><dd>{{ info.min_version.version }}</dd></div>{% endif %}
-        </dl>
-        {% endif %}
-      </div>
+      {% if errors.get('file') %}<p class="field-error">{{ t(errors.file, mods=errors.get('file_detail', ''), n=max_files) }}</p>{% endif %}
+      <div class="analysis" data-analysis hidden></div>
       <div class="analysis-view" data-analysis-view hidden></div>
     </section>
 
@@ -79,7 +80,7 @@
         </li>
       </ul>
       <input type="hidden" name="photo_order" value="{% if s %}{% for p in s.photos %}e:{{ p.id }}{{ ',' if not loop.last }}{% endfor %}{% endif %}" data-photo-order>
-      <label class="check" data-thumbnail-option {{ 'hidden' if not (pending and pending.get('thumbnail')) }}>
+      <label class="check" data-thumbnail-option {{ 'hidden' if not rows|selectattr('thumbnail')|list }}>
         <input type="checkbox" name="use_thumbnail" value="1" checked>
         <span>{{ t('form.use_thumbnail') }}</span>
       </label>
@@ -162,6 +163,7 @@
   </div>
 </form>
 
+<template id="file-template">{{ file_row({}) }}</template>
 <template id="viewer-template">{% with src='', capture=true %}{% include 'partials/viewer.html' %}{% endwith %}</template>
 <template id="analysis-template">
   <p class="analysis-ok"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span class="truncate" data-a="filename"></span></p>

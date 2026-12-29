@@ -2,10 +2,12 @@
 
     posts.json                      {"version": 1, "posts": [{...}, ...]}
     <id>-<slug>/<file name>         the schematic, as it was uploaded
+    <id>-<slug>/2/<file name> ...   its other files, if it has several
     <id>-<slug>/photos/1.webp ...   its photos in order (the first one is the cover)
 
 What a file says about itself (size, blocks, materials, 3D view) is worked out again when importing, so
-in posts.json only `name` and `file` are needed: a hand-written one works too.
+in posts.json only `name` and `file` are needed (or `files`, a list of {`file`, `label`}, the main one first): a
+hand-written one works too.
 """
 from __future__ import annotations
 
@@ -20,22 +22,22 @@ from pathlib import Path
 from typing import BinaryIO
 
 from sqlalchemy import select, update
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, load_only, selectinload
 
-from . import images, storage
+from . import images, storage, versions
 from .config import get_settings
 from .db import get_db
-from .models import Comment, Photo, Rating, Schematic, User, utcnow
+from .models import Comment, Photo, Rating, Schematic, SchematicFile, User, utcnow
 from .schematic.analyze import NotVanilla, SchematicError, analyze
-from .services import (COMMENT_MAX, Fields, apply_fields, attach_file, clean_list, place_preview, prune_unused,
-                       refresh_rating, stage_upload, summary_json)
+from .services import (COMMENT_MAX, Fields, apply_fields, clean_list, prune_unused, refresh_rating, set_files,
+                       stage_upload, summary_json)
 
 log = logging.getLogger('kuramatic')
 VERSION = 1
 INDEX = 'posts.json'
 MAX_INDEX = 64 * 1024 * 1024
 TEXTS = ('name', 'description', 'author', 'source_url', 'video_url', 'version_min', 'version_max')
-LOAD = (selectinload(Schematic.photos), selectinload(Schematic.tags), selectinload(Schematic.owner),
+LOAD = (selectinload(Schematic.photos), selectinload(Schematic.extra_files), selectinload(Schematic.tags), selectinload(Schematic.owner),
         selectinload(Schematic.comments).selectinload(Comment.user))
 
 
@@ -47,11 +49,15 @@ def export_posts(db: Session, posts: list[Schematic], out: BinaryIO) -> None:
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_STORED) as z:
         for s in posts:
             folder = f'{s.id}-{s.slug}'
-            entry = summary_json(s) | {'file': None, 'photos': []}
-            source = storage.files_dir() / s.file_stored
-            if source.exists():
-                entry['file'] = f'{folder}/{s.file_name}'
-                z.write(source, entry['file'])
+            entry = summary_json(s) | {'photos': [], 'files': []}
+            for n, f in enumerate(s.files, 1):
+                # a folder each: two of them may have the same name
+                name = f'{folder}/{n}/{f.file_name}' if n > 1 else f'{folder}/{f.file_name}'
+                source = storage.files_dir() / f.file_stored
+                if source.exists():
+                    z.write(source, name)
+                entry['files'].append({'file': name if source.exists() else None, 'label': f.file_label})
+            entry['file'] = entry['files'][0]['file']      # also on its own, for versions that read one file per post
             for n, p in enumerate(s.photos, 1):
                 full = storage.photo_paths(p.stored)[0]
                 if full.exists():
@@ -141,7 +147,9 @@ def _run(job: Job, path: Path, base: str, posts: list[dict], importer_id: int | 
         with zipfile.ZipFile(path) as z, next(get_db()) as db:
             users = {name.lower(): uid for name, uid in db.execute(select(User.username, User.id))}
             # only what was there before: two equal posts in the same .zip are both kept
-            known = {(name, sha) for name, sha in db.execute(select(Schematic.name, Schematic.file_sha256))}
+            known = {(s.name, *(f.file_sha256 for f in s.files)) for s in db.scalars(select(Schematic).options(
+                load_only(Schematic.name, Schematic.file_sha256),
+                selectinload(Schematic.extra_files).load_only(SchematicFile.position, SchematicFile.file_sha256)))}
             for p in posts:
                 name = str(p.get('name') or p.get('file') or '?')[:120]
                 try:
@@ -175,8 +183,8 @@ def _date(raw: object) -> datetime:
 
 
 def _import_post(db: Session, z: zipfile.ZipFile, base: str, p: dict, users: dict[str, int],
-                 known: set[tuple[str, str]], importer_id: int | None, unknown: set[str]) -> Schematic | None:
-    """Add one post, or None if the vault already has it (same name and same file)."""
+                 known: set[tuple[str, ...]], importer_id: int | None, unknown: set[str]) -> Schematic | None:
+    """Add one post, or None if the vault already has it (same name and same files)."""
     settings = get_settings()
 
     def account(name: object) -> int | None:
@@ -185,21 +193,23 @@ def _import_post(db: Session, z: zipfile.ZipFile, base: str, p: dict, users: dic
             unknown.add(str(name)[:40])
         return uid
 
-    if not p.get('file'):
+    files = p.get('files') or [{'file': p.get('file'), 'file_name': p.get('file_name')}]
+    if not all(x.get('file') for x in files):
         raise ImportProblem('error.file_required')
-    data = _read(z, base + str(p['file']), settings.max_upload_mb * 1024 * 1024)
-    if (str(p.get('name') or '').strip()[:120], hashlib.sha256(data).hexdigest()) in known:
+    blobs = [_read(z, base + str(x['file']), settings.max_upload_mb * 1024 * 1024) for x in files]
+    if (str(p.get('name') or '').strip()[:120], *(hashlib.sha256(data).hexdigest() for data in blobs)) in known:
         return None
-    filename = str(p.get('file_name') or p['file']).replace('\\', '/').split('/')[-1][:200]
+    names = [str(x.get('file_name') or x['file']).replace('\\', '/').split('/')[-1][:200] for x in files]
     try:
-        result = analyze(data, filename)
+        results = [analyze(data, name) for data, name in zip(blobs, names)]
     except NotVanilla as e:
         raise ImportProblem('transfer.error_mods', ', '.join(e.namespaces)) from e
     except SchematicError as e:
         raise ImportProblem('error.bad_schematic', str(e)) from e
 
     f = Fields(**{k: str(p.get(k) or '') for k in TEXTS}, tags=clean_list([str(t) for t in p.get('tags') or []]))
-    f.version_min = f.version_min or (result.info['min_version'] or {}).get('version') or ''
+    needed = [v for r in results if (v := (r.info['min_version'] or {}).get('version'))]
+    f.version_min = f.version_min or min(needed, key=versions.key, default='')
     for name, key in f.validate().items():
         raise ImportProblem(key, name)
 
@@ -207,7 +217,7 @@ def _import_post(db: Session, z: zipfile.ZipFile, base: str, p: dict, users: dic
                   created_at=_date(p.get('created_at')))
     updated_at = _date(p.get('updated_at') or p.get('created_at'))
     photos: list[str] = []
-    token = ''
+    tokens: list[str] = []
     try:
         for i, name in enumerate(p.get('photos') or []):
             raw = _read(z, base + str(name), settings.max_photo_mb * 1024 * 1024)
@@ -217,12 +227,12 @@ def _import_post(db: Session, z: zipfile.ZipFile, base: str, p: dict, users: dic
                 raise ImportProblem('transfer.error_photo', str(name)) from None
             photos.append(stored)
             s.photos.append(Photo(stored=stored, width=w, height=h, position=i))
-        token = stage_upload(data, filename, result, importer_id)
-        attach_file(s, token)
+        for data, name, result in zip(blobs, names, results):
+            tokens.append(stage_upload(data, name, result, importer_id))
+        set_files(s, [(token, str(x.get('label') or '')) for token, x in zip(tokens, files)])
         apply_fields(db, s, f)
         db.add(s)
         db.flush()
-        place_preview(s, token)
 
         stars = {}
         for r in p.get('ratings') or []:
@@ -248,9 +258,11 @@ def _import_post(db: Session, z: zipfile.ZipFile, base: str, p: dict, users: dic
     except Exception:
         for stored in photos:
             images.delete_photo(stored)
-        if s.file_stored:
-            storage.safe_unlink(storage.files_dir() / s.file_stored)
+        for x in s.files:
+            if x.file_stored:
+                storage.delete_file(x.file_stored)
         raise
     finally:
-        storage.remove_pending(token)
+        for token in tokens:
+            storage.remove_pending(token)
     return s

@@ -3,8 +3,8 @@
     /data/kuramatic.db                  database
     /data/secret.key                    session signing key (if not given by env)
     /data/files/<stored>                schematic files (random names, original name in the DB)
-    /data/previews/<id>.v<N>-<A>.krv.gz 3D viewer data (N = format version, A = imported textures;
-                                        rebuilt when either changes)
+    /data/previews/<stored>.v<N>-<A>.krv.gz   3D viewer data of a file (N = format version, A = imported
+                                        textures; rebuilt when either changes)
     /data/assets/                       Minecraft models and textures (see mcassets/store.py)
     /data/photos/<stored>.webp          photos (max 2048 px) and <stored>-thumb.webp (640 px)
     /data/tmp/<token>/                  uploads being filled in, removed after 24 h
@@ -61,13 +61,18 @@ def preview_key() -> str:
     return f'v{VERSION}-{current_id()}'
 
 
-def preview_path(schematic_id: int) -> Path:
-    return previews_dir() / f'{schematic_id}.{preview_key()}.krv.gz'
+def preview_path(stored: str) -> Path:
+    return previews_dir() / f'{stored}.{preview_key()}.krv.gz'
 
 
-def old_previews(schematic_id: int) -> list[Path]:
-    current = preview_path(schematic_id)
-    return [p for p in previews_dir().glob(f'{schematic_id}.*krv.gz') if p != current]
+def old_previews(stored: str) -> list[Path]:
+    current = preview_path(stored)
+    return [p for p in previews_dir().glob(f'{stored}.*krv.gz') if p != current]
+
+
+def delete_file(stored: str) -> None:
+    """A schematic file and its 3D view."""
+    safe_unlink(files_dir() / stored, preview_path(stored), *old_previews(stored))
 
 
 def photo_paths(stored: str) -> tuple[Path, Path]:

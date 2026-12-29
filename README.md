@@ -28,6 +28,8 @@ Keep your <code>.litematic</code>, <code>.schem</code>, <code>.schematic</code> 
 - **Upload a schematic and it fills itself in.** Kuramatic reads the file and finds its size, block count, author,
   the Minecraft version that exported it and, more useful, the **minimum version its blocks need**
   (a build with pale oak cannot be pasted before 1.21.4). The `{1.21.4+} Name.nbt` naming convention is understood too.
+- **Several files in one schematic**, for the variants of a build: upload them together, name them, drag them into order. The
+  page has a selector, and the 3D view, the size, the materials, the version and the download are those of the chosen one.
 - **Material list**: items instead of blocks (beds count once, double slabs twice, water becomes
   buckets…), stacks and shulker boxes, the game's own inventory icons, filter and copy to clipboard.
 - **3D preview in the browser** with the real block models and textures (stairs, fences, beds, chests, banners,
@@ -150,9 +152,10 @@ page. In the `.zip`, `posts.json` lists the posts and points to their files:
 ```
 
 Only `name` and `file` are needed, so you can also write one by hand to add many schematics at once; the size, the
-materials and the minimum version are read from each file.
+materials and the minimum version are read from each file. A post with several files has `files` instead of `file`, the
+main one first: `"files": [{"file": "small.litematic", "label": "Small"}, {"file": "big.litematic", "label": "Big"}]`.
 
-- A post with the same name and the same file as one already in the vault is skipped, not updated.
+- A post with the same name and the same files as one already in the vault is skipped, not updated.
 - Ratings, comments and uploaders are matched by username: create the missing accounts before importing. Otherwise
   those comments have no name, those ratings are left out and those posts belong to whoever imports them.
 - Accounts, passwords and settings are not exported: for a full copy, see Backups.

@@ -4,6 +4,7 @@
 {% block content %}
 {% set mv = a.get('min_version') or {} %}
 {% set sw = a.get('saved_with') %}
+{% set pick = '?file=' ~ file.file_key if file is not sameas s else '' %}
 <nav class="crumbs"><a href="/"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg>{{ home_title }}</a></nav>
 
 <section class="detail-head">
@@ -34,9 +35,9 @@
     {% endif %}
   </div>
   <div class="detail-actions">
-    <a class="btn btn-accent btn-lg" href="/s/{{ s.id }}/download" download>
+    <a class="btn btn-accent btn-lg" href="/s/{{ s.id }}/download{{ pick }}" download>
       <svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>{{ t('detail.download') }}
-      <span class="btn-sub">.{{ s.file_format }} · {{ s.file_size|filesize(t) }}</span>
+      <span class="btn-sub">.{{ file.file_format }} · {{ file.file_size|filesize(t) }}</span>
     </a>
     {% if can_edit %}
     <a class="btn" href="/s/{{ s.id }}/edit"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg>{{ t('detail.edit') }}</a>
@@ -46,11 +47,18 @@
   </div>
 </section>
 
+{% if s.extra_files %}
+<nav class="variants" aria-label="{{ t('detail.files') }}">
+  <ul class="chips">{% for x in s.files %}<li><a class="chip {{ 'chip-on' if x is sameas file }}" {% if x is sameas file %}aria-current="true"{% endif %} title="{{ x.file_name }}" data-keep-view
+    href="/s/{{ s.id }}-{{ s.slug }}{{ '?file=' ~ x.file_key if not loop.first }}">{{ x.file_title }}</a></li>{% endfor %}</ul>
+</nav>
+{% endif %}
+
 <div class="detail-grid">
   <section class="panel media" data-tabs>
     <div class="tabs" role="tablist">
       {% if s.photos %}<button role="tab" type="button" data-tab="photos" aria-selected="true"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg>{{ t('detail.photos') }} <span class="chip-n">{{ s.photos|length }}</span></button>{% endif %}
-      {% if s.has_preview %}<button role="tab" type="button" data-tab="view3d" aria-selected="{{ 'false' if s.photos else 'true' }}"><svg class="ic" aria-hidden="true"><use href="#i-cube"/></svg>{{ t('detail.view3d') }}</button>{% endif %}
+      {% if file.has_preview %}<button role="tab" type="button" data-tab="view3d" aria-selected="{{ 'false' if s.photos else 'true' }}"><svg class="ic" aria-hidden="true"><use href="#i-cube"/></svg>{{ t('detail.view3d') }}</button>{% endif %}
     </div>
     {% if s.photos %}
     <div class="tabpanel" data-panel="photos">
@@ -70,12 +78,12 @@
       </div>
     </div>
     {% endif %}
-    {% if s.has_preview %}
+    {% if file.has_preview %}
     <div class="tabpanel" data-panel="view3d" {{ 'hidden' if s.photos }}>
-      {% with src='/s/' ~ s.id ~ '/preview.krv?v=' ~ preview_key ~ '-' ~ (s.file_sha256 or '')[:8], capture=false %}{% include 'partials/viewer.html' %}{% endwith %}
+      {% with src='/s/' ~ s.id ~ '/preview.krv' ~ (pick or '?') ~ ('&' if pick) ~ 'v=' ~ preview_key ~ '-' ~ file.file_key, capture=false %}{% include 'partials/viewer.html' %}{% endwith %}
     </div>
     {% endif %}
-    {% if not s.photos and not s.has_preview %}
+    {% if not s.photos and not file.has_preview %}
     <div class="media-empty muted">{{ t('detail.no_media') }}</div>
     {% endif %}
   </section>
@@ -83,7 +91,7 @@
   <aside class="panel facts">
     <div class="fact-version">
       <span class="label">{{ t('detail.works_in') }}</span>
-      <strong>{{ version_label(s.version_min, s.version_max) or t('detail.unknown') }}</strong>
+      <strong>{{ version_label(version_min, s.version_max) or t('detail.unknown') }}</strong>
     </div>
     {% if mv.get('version') %}
     <p class="note">
@@ -95,9 +103,9 @@
     <p class="note muted">{{ t('detail.pre_flattening') }}</p>
     {% endif %}
     <dl class="facts-list">
-      <div><dt>{{ t('detail.size') }}</dt><dd class="mono">{{ s.size_x }} × {{ s.size_y }} × {{ s.size_z }}</dd></div>
-      <div><dt>{{ t('detail.blocks') }}</dt><dd>{{ t.number(s.block_count) }}</dd></div>
-      <div><dt>{{ t('detail.format') }}</dt><dd>.{{ s.file_format }}{% if a.get('format_version') %} <span class="muted">({{ a.format_version }})</span>{% endif %}</dd></div>
+      <div><dt>{{ t('detail.size') }}</dt><dd class="mono">{{ file.size_x }} × {{ file.size_y }} × {{ file.size_z }}</dd></div>
+      <div><dt>{{ t('detail.blocks') }}</dt><dd>{{ t.number(file.block_count) }}</dd></div>
+      <div><dt>{{ t('detail.format') }}</dt><dd>.{{ file.file_format }}{% if a.get('format_version') %} <span class="muted">({{ a.format_version }})</span>{% endif %}</dd></div>
       {% if sw %}<div class="has-help" title="{{ t('detail.saved_with_help', dv=sw.data_version) }}"><dt>{{ t('detail.saved_with') }}</dt><dd>{% if sw.version %}{{ sw.version if sw.exact else t('detail.snapshot_after', v=sw.version) }}{% else %}?{% endif %}</dd></div>{% endif %}
       {% if (a.get('regions') or 1) > 1 %}<div><dt>{{ t('detail.regions') }}</dt><dd>{{ a.regions }}</dd></div>{% endif %}
       <div><dt>{{ t('detail.downloads') }}</dt><dd>{{ t.number(s.downloads) }}</dd></div>
@@ -139,7 +147,7 @@
 <details class="panel materials" id="materials">
   <summary>
     <h2>{{ t('detail.materials') }} <span class="chip-n">{{ mats|length }}</span></h2>
-    <span class="muted small hide-sm">{{ t('detail.materials_summary', items=t.number(mats|sum(attribute='count')), blocks=t.number(s.block_count)) }}</span>
+    <span class="muted small hide-sm">{{ t('detail.materials_summary', items=t.number(mats|sum(attribute='count')), blocks=t.number(file.block_count)) }}</span>
     <span class="mat-open">{{ t('detail.show_materials') }}<svg class="ic ic-sm" aria-hidden="true"><use href="#i-chevron"/></svg></span>
   </summary>
   <div class="panel-tools mat-tools">

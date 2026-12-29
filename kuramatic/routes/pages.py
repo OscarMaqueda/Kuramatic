@@ -16,11 +16,11 @@ from .. import images, storage, versions
 from ..auth import Viewer, require_csrf, require_upload, require_view
 from ..config import get_settings
 from ..db import get_db
-from ..models import Comment, Photo, Schematic
-from ..services import (FORMATS, PAGE_SIZE, SORTS, Fields, Query, add_photos, all_tags, apply_fields, order_photos,
-                        COMMENT_MAX, COMMENT_MAX_DEPTH, add_comment, attach_file, can_delete_comment, can_rate, clean_list, clean_tag_filters, comment_tree,
-                        delete_comment as remove_comment, delete_schematic, place_preview, prune_unused, rate,
-                        search, tag_bars, tag_inside, user_rating)
+from ..models import Comment, Photo, Schematic, StoredFile
+from ..services import (FORMATS, MAX_FILES, PAGE_SIZE, SORTS, Fields, Query, add_photos, all_tags, apply_fields, order_photos,
+                        COMMENT_MAX, COMMENT_MAX_DEPTH, add_comment, can_delete_comment, can_rate, clean_list, clean_tag_filters, comment_tree,
+                        delete_comment as remove_comment, delete_schematic, prune_unused, rate,
+                        search, set_files, tag_bars, tag_inside, user_rating)
 from ..templating import render
 from .uploads import analyze_upload, upload_owner_ok
 
@@ -29,11 +29,19 @@ router = APIRouter()
 
 def _load(db: Session, sid: int) -> Schematic:
     s = db.get(Schematic, sid, options=[selectinload(Schematic.photos), selectinload(Schematic.tags),
-                                         selectinload(Schematic.owner),
+                                         selectinload(Schematic.owner), selectinload(Schematic.extra_files),
                                          selectinload(Schematic.comments).selectinload(Comment.user)])
     if s is None:
         raise HTTPException(404)
     return s
+
+
+def _file(s: Schematic, key: str) -> StoredFile:
+    """The file a link asks for (?file=...); without it, the main one."""
+    f = next((f for f in s.files if not key or f.file_key == key), None)
+    if f is None:
+        raise HTTPException(404)
+    return f
 
 
 @router.get('/')
@@ -92,12 +100,16 @@ def browse(request: Request, q: str = '', tag: list[str] = Param(default=[]), ve
 
 @router.get('/s/{sid:int}')
 @router.get('/s/{sid:int}-{slug}')
-def detail(request: Request, sid: int, slug: str = '', reply: int = 0, thread: int = 0,
+def detail(request: Request, sid: int, slug: str = '', file: str = '', reply: int = 0, thread: int = 0,
            viewer: Viewer = Depends(require_view), db: Session = Depends(get_db)):
     s = _load(db, sid)
     if slug != s.slug:
-        return RedirectResponse(f'/s/{s.id}-{s.slug}', 301)
-    return render(request, 'detail.html', s=s, a=s.analysis, can_edit=viewer.can_edit(s),
+        return RedirectResponse(f'/s/{s.id}-{s.slug}' + (f'?{urlencode({"file": file})}' if file else ''), 301)
+    f = _file(s, file)
+    # the schematic works from the version of its oldest variant on; the others may need a newer one
+    newer = s.extra_files and (versions.key(f.detected_version) or 0) > (s.version_min_key or 0)
+    return render(request, 'detail.html', s=s, file=f, a=f.analysis, can_edit=viewer.can_edit(s),
+                  version_min=f.detected_version if newer else s.version_min,
                   comments_on=viewer.auth, can_rate=can_rate(viewer.user, s),
                   my_rating=user_rating(db, viewer.user, s), **_comments_ctx(s, reply, thread))
 
@@ -203,29 +215,31 @@ async def delete_comment(request: Request, sid: int, cid: int, viewer: Viewer = 
 
 
 @router.get('/s/{sid}/download')
-def download(sid: int, viewer: Viewer = Depends(require_view), db: Session = Depends(get_db)):
+def download(sid: int, file: str = '', viewer: Viewer = Depends(require_view), db: Session = Depends(get_db)):
     s = _load(db, sid)
-    path = storage.files_dir() / s.file_stored
+    f = _file(s, file)
+    path = storage.files_dir() / f.file_stored
     if not path.exists():
         raise HTTPException(404)
     # counted in the database itself: downloads at the same time all count
     db.execute(update(Schematic).where(Schematic.id == s.id).values(downloads=Schematic.downloads + 1))
     db.commit()
-    return FileResponse(path, media_type='application/octet-stream', filename=s.file_name,
+    return FileResponse(path, media_type='application/octet-stream', filename=f.file_name,
                         headers={'Cache-Control': 'private, no-store'})
 
 
 @router.get('/s/{sid}/preview.krv')
-def preview_data(request: Request, sid: int, viewer: Viewer = Depends(require_view), db: Session = Depends(get_db)):
-    s = _load(db, sid)
-    path = storage.preview_path(s.id)
+def preview_data(request: Request, sid: int, file: str = '', viewer: Viewer = Depends(require_view),
+                 db: Session = Depends(get_db)):
+    f = _file(_load(db, sid), file)
+    path = storage.preview_path(f.file_stored)
     if not path.exists():
         # made by an older Kuramatic, or before the textures changed: build it again
-        src = storage.files_dir() / s.file_stored
-        if not s.has_preview or not src.exists():
+        src = storage.files_dir() / f.file_stored
+        if not f.has_preview or not src.exists():
             raise HTTPException(404)
         from ..schematic.analyze import analyze
-        result = analyze(src.read_bytes(), s.file_name)
+        result = analyze(src.read_bytes(), f.file_name)
         if not result.preview:
             raise HTTPException(404)
         # a temporary name of its own: two visitors may be building it at the same time
@@ -233,10 +247,10 @@ def preview_data(request: Request, sid: int, viewer: Viewer = Depends(require_vi
         with os.fdopen(fd, 'wb') as fh:
             fh.write(result.preview)
         os.replace(tmp, path)
-        storage.safe_unlink(*storage.old_previews(s.id))
+        storage.safe_unlink(*storage.old_previews(f.file_stored))
     # the link carries the format, the textures and the file: a browser may keep it for good,
     # and any change gives a new link (so no stale copy is ever shown)
-    tag = f'{storage.preview_key()}-{(s.file_sha256 or "")[:8]}'
+    tag = f'{storage.preview_key()}-{f.file_key}'
     cache = 'private, max-age=31536000, immutable' if request.query_params.get('v') == tag else 'private, no-cache'
     return Response(path.read_bytes(), media_type='application/octet-stream',
                     headers={'Content-Encoding': 'gzip', 'Cache-Control': cache, 'ETag': f'"{tag}"'})
@@ -259,7 +273,7 @@ def photo(name: str, viewer: Viewer = Depends(require_view)):
 # ---------------------------------------------------------------- upload & edit
 
 def _form_page(request: Request, db: Session, s: Schematic | None, fields: Fields | None = None,
-               errors: dict | None = None, token: str = '', pending: dict | None = None, status: int = 200):
+               errors: dict | None = None, rows: list[dict] | None = None, status: int = 200):
     if fields is None:
         fields = Fields()
         if s is not None:
@@ -268,8 +282,10 @@ def _form_page(request: Request, db: Session, s: Schematic | None, fields: Field
                             version_min=s.version_min or '', version_max=s.version_max or '',
                             tags=[t.name for t in s.tags])
     settings = get_settings()
+    if rows is None:
+        rows = [_saved_row(x) for x in s.files] if s else []
     return render(request, 'form.html', status=status, s=s, f=fields, errors=errors or {},
-                  token=token, pending=pending, all_tags=all_tags(db),
+                  rows=rows, max_files=MAX_FILES, all_tags=all_tags(db),
                   versions=versions.known_versions(), max_upload_mb=settings.max_upload_mb,
                   max_photos=settings.max_photos, max_photo_mb=settings.max_photo_mb)
 
@@ -281,7 +297,7 @@ def upload_form(request: Request, viewer: Viewer = Depends(require_upload), db: 
 
 async def _read_form(request: Request):
     settings = get_settings()
-    form = await request.form(max_files=settings.max_photos + 4, max_fields=100)
+    form = await request.form(max_files=settings.max_photos + MAX_FILES + 4, max_fields=300)
     f = Fields(
         name=str(form.get('name', '')), description=str(form.get('description', '')),
         author=str(form.get('author', '')), source_url=str(form.get('source_url', '')),
@@ -304,55 +320,85 @@ async def _read_form(request: Request):
     return form, f, photos[:settings.max_photos]
 
 
-async def _token_from_form(request: Request, form, viewer: Viewer) -> tuple[str, dict | None, dict | None]:
-    """The pending upload for this form: an analysed token, or a plain file field (no JS)."""
-    token = str(form.get('token', '') or '')
-    if token:
-        meta = storage.read_pending(token)
-        if meta and upload_owner_ok(meta, viewer):
-            return token, meta, None
-        token = ''
-    up = form.get('file')
-    if hasattr(up, 'read') and getattr(up, 'filename', ''):
-        result = await analyze_upload(up, viewer)
-        if 'error' in result:
-            return '', None, result
-        return result['token'], storage.read_pending(result['token']), None
-    return '', None, None
+def _saved_row(f: StoredFile) -> dict:
+    return {'key': f'e:{f.file_stored}', 'label': f.file_label, 'name': f.file_name,
+            'size': [f.size_x, f.size_y, f.size_z], 'version': f.detected_version, 'thumbnail': False, 'removed': False}
+
+
+def _pending_row(token: str, meta: dict) -> dict:
+    info = meta['info']
+    return {'key': token, 'label': '', 'name': meta['filename'], 'size': info['size'],
+            'version': (info.get('filename_version') or [None])[0] or (info.get('min_version') or {}).get('version'),
+            'thumbnail': bool(meta.get('thumbnail')), 'removed': False}
+
+
+async def _files_from_form(form, viewer: Viewer, s: Schematic | None) -> tuple[list[dict], dict]:
+    """The rows of the file list, in the order of the form, and the errors in them. Each row sends its key
+    (`token`: 'e:<stored>' for a saved file, or the token of an analysed upload), its `file_label` and,
+    to take it out, a `file_delete`. A plain `file` field (no JavaScript) adds more."""
+    saved = {row['key']: row for row in map(_saved_row, s.files)} if s else {}
+    labels, removed = form.getlist('file_label'), form.getlist('file_delete')
+    rows: dict[str, dict] = {}
+    errors = {}
+    for i, key in enumerate(str(k) for k in form.getlist('token')):
+        row = saved.get(key)
+        if row is None and key and not key.startswith('e:'):
+            meta = storage.read_pending(key)
+            if meta and upload_owner_ok(meta, viewer):
+                row = _pending_row(key, meta)
+            else:                               # gone after 24 h, or the same form sent twice
+                errors['file'] = 'error.file_required'
+        if row:
+            rows[key] = row | {'label': str(labels[i]).strip()[:60] if i < len(labels) else '',
+                               'removed': key in removed}
+    # a saved file is only taken out when it is ticked, never because the form did not know about it
+    rows |= {key: row for key, row in saved.items() if key not in rows}
+    for up in form.getlist('file'):
+        if hasattr(up, 'read') and getattr(up, 'filename', ''):
+            result = await analyze_upload(up, viewer)
+            if 'error' in result:
+                errors |= {'file': result['error'], 'file_detail': result.get('detail', '')}
+            else:
+                rows[result['token']] = _pending_row(result['token'], storage.read_pending(result['token']))
+    kept = [r for r in rows.values() if not r['removed']]
+    if not kept:
+        errors.setdefault('file', 'error.file_required')
+    elif len(kept) > MAX_FILES:
+        errors['file'] = 'form.max_files'
+    return list(rows.values()), errors
+
+
+def _wanted(rows: list[dict]) -> list[tuple[str, str]]:
+    return [(r['key'], r['label']) for r in rows if not r['removed']]
 
 
 @router.post('/upload', dependencies=[Depends(require_csrf)])
 async def upload_submit(request: Request, viewer: Viewer = Depends(require_upload),
                         db: Session = Depends(get_db)):
     form, f, photos = await _read_form(request)
-    token, meta, file_error = await _token_from_form(request, form, viewer)
-    errors = f.validate()
-    if file_error:
-        errors['file'], errors['file_detail'] = file_error['error'], file_error.get('detail', '')
-    elif not token:
-        errors['file'] = 'error.file_required'
-    d = storage.pending_dir(token) if token else None
-    thumb = d / 'thumbnail.png' if d else None
-    if not photos and thumb is not None and thumb.exists() and form.get('use_thumbnail'):
-        photos = [thumb.read_bytes()]
+    rows, file_errors = await _files_from_form(form, viewer, None)
+    errors = f.validate() | file_errors
+    thumbs = [storage.tmp_dir() / r['key'] / 'thumbnail.png' for r in rows if r['thumbnail'] and not r['removed']]
+    if not photos and thumbs and form.get('use_thumbnail'):
+        photos = [thumbs[0].read_bytes()]
     if not photos:
         errors['photos'] = 'error.photo_required'
     if errors:
-        return _form_page(request, db, None, f, errors, token, meta, status=422)
+        return _form_page(request, db, None, f, errors, rows, status=422)
     s = Schematic(owner_id=viewer.user.id if viewer.user else None)
     try:
-        attach_file(s, token)
-    except FileNotFoundError:                   # the same form sent twice: the first one took the file
-        return _form_page(request, db, None, f, {'file': 'error.file_required'}, '', None, status=422)
+        set_files(s, _wanted(rows))
+    except FileNotFoundError:                   # the same form sent twice: the first one took the files
+        return _form_page(request, db, None, f, {'file': 'error.file_required'}, [], status=422)
     apply_fields(db, s, f)
     db.add(s)
     db.flush()
-    place_preview(s, token)
     added = await run_in_threadpool(add_photos, db, s, photos)
     db.flush()
     order_photos(s, added, str(form.get('photo_order', '')))
     db.commit()
-    storage.remove_pending(token)
+    for r in rows:
+        storage.remove_pending(r['key'])
     return RedirectResponse(f'/s/{s.id}-{s.slug}', 303)
 
 
@@ -372,29 +418,24 @@ async def edit_submit(request: Request, sid: int, viewer: Viewer = Depends(requi
     if not viewer.can_edit(s):
         raise HTTPException(403)
     form, f, photos = await _read_form(request)
-    token, meta, file_error = await _token_from_form(request, form, viewer)
-    errors = f.validate()
-    if file_error:
-        errors['file'], errors['file_detail'] = file_error['error'], file_error.get('detail', '')
+    rows, file_errors = await _files_from_form(form, viewer, s)
+    errors = f.validate() | file_errors
     delete_ids = {int(x) for x in form.getlist('photo_delete') if str(x).isdigit()}
     if not photos and all(p.id in delete_ids for p in s.photos):
         errors['photos'] = 'error.photo_required'
     if errors:
-        return _form_page(request, db, s, f, errors, token, meta, status=422)
+        return _form_page(request, db, s, f, errors, rows, status=422)
     # photos: drop the ticked ones, add the new ones, then follow the order the user chose
     gone = []                                   # files are removed only once the change is saved
     for p in list(s.photos):
         if p.id in delete_ids:
             gone.append(p.stored)
             s.photos.remove(p)
-    old_file = None
-    if token:
-        try:
-            old_file = attach_file(s, token)
-        except FileNotFoundError:               # the same form sent twice
-            db.rollback()
-            return RedirectResponse(f'/s/{s.id}-{s.slug}', 303)
-        place_preview(s, token)
+    try:
+        old_files = set_files(s, _wanted(rows))
+    except FileNotFoundError:                   # the same form sent twice
+        db.rollback()
+        return RedirectResponse(f'/s/{s.id}-{s.slug}', 303)
     apply_fields(db, s, f)
     added = await run_in_threadpool(add_photos, db, s, photos[:max(0, get_settings().max_photos - len(s.photos))])
     db.flush()
@@ -402,10 +443,10 @@ async def edit_submit(request: Request, sid: int, viewer: Viewer = Depends(requi
     db.commit()
     for stored in gone:
         images.delete_photo(stored)
-    if old_file:
-        storage.safe_unlink(storage.files_dir() / old_file)
-    if token:
-        storage.remove_pending(token)
+    for stored in old_files:
+        storage.delete_file(stored)
+    for r in rows:
+        storage.remove_pending(r['key'])
     prune_unused(db)
     return RedirectResponse(f'/s/{s.id}-{s.slug}', 303)
 

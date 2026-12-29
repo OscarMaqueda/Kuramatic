@@ -43,7 +43,46 @@ class Tag(Base):
     name: Mapped[str] = mapped_column(String(40, collation='NOCASE'), unique=True)
 
 
-class Schematic(Base):
+class StoredFile:
+    """A schematic file and what we found inside it. Every schematic is one (its main file) and can
+    have more (SchematicFile): the variants of the same build."""
+    file_label: Mapped[str] = mapped_column(String(60), default='')       # the variant's name, if it was given one
+    file_name: Mapped[str] = mapped_column(String(255))
+    file_stored: Mapped[str] = mapped_column(String(80))
+    file_format: Mapped[str] = mapped_column(String(16), index=True)
+    file_size: Mapped[int] = mapped_column(Integer)
+    file_sha256: Mapped[str] = mapped_column(String(64))
+    # what we found inside it
+    data_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    size_x: Mapped[int] = mapped_column(Integer, default=0)
+    size_y: Mapped[int] = mapped_column(Integer, default=0)
+    size_z: Mapped[int] = mapped_column(Integer, default=0)
+    block_count: Mapped[int] = mapped_column(Integer, default=0)
+    detected_version: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    analysis_json: Mapped[str] = mapped_column(Text, default='{}')
+    has_preview: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    @property
+    def analysis(self) -> dict:
+        try:
+            return json.loads(self.analysis_json or '{}')
+        except ValueError:
+            return {}
+
+    @property
+    def file_title(self) -> str:
+        return self.file_label or self.file_name.rpartition('.')[0] or self.file_name
+
+    @property
+    def file_key(self) -> str:
+        """Which file a link is about (?file=...): it stays the same when the files are reordered."""
+        return self.file_sha256[:8]
+
+
+FILE_COLUMNS = tuple(StoredFile.__annotations__)
+
+
+class Schematic(StoredFile, Base):
     __tablename__ = 'schematics'
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -66,39 +105,33 @@ class Schematic(Base):
     rating_avg: Mapped[float | None] = mapped_column(Float, nullable=True, index=True)
     rating_count: Mapped[int] = mapped_column(Integer, default=0)
     search_text: Mapped[str] = mapped_column(Text, default='')
-    # the file
-    file_name: Mapped[str] = mapped_column(String(255))
-    file_stored: Mapped[str] = mapped_column(String(80))
-    file_format: Mapped[str] = mapped_column(String(16), index=True)
-    file_size: Mapped[int] = mapped_column(Integer)
-    file_sha256: Mapped[str] = mapped_column(String(64))
-    # what we found inside it
-    data_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    size_x: Mapped[int] = mapped_column(Integer, default=0)
-    size_y: Mapped[int] = mapped_column(Integer, default=0)
-    size_z: Mapped[int] = mapped_column(Integer, default=0)
-    block_count: Mapped[int] = mapped_column(Integer, default=0)
-    detected_version: Mapped[str | None] = mapped_column(String(16), nullable=True)
-    analysis_json: Mapped[str] = mapped_column(Text, default='{}')
-    has_preview: Mapped[bool] = mapped_column(Boolean, default=False)
 
     owner: Mapped[User | None] = relationship(back_populates='schematics')
     photos: Mapped[list[Photo]] = relationship(back_populates='schematic', order_by='Photo.position',
                                                cascade='all, delete-orphan')
+    extra_files: Mapped[list[SchematicFile]] = relationship(order_by='SchematicFile.position',
+                                                            cascade='all, delete-orphan')
     tags: Mapped[list[Tag]] = relationship(secondary=schematic_tags, order_by='Tag.name')
     comments: Mapped[list[Comment]] = relationship(back_populates='schematic', order_by='Comment.created_at',
                                                    cascade='all, delete-orphan')
 
     @property
-    def analysis(self) -> dict:
-        try:
-            return json.loads(self.analysis_json or '{}')
-        except ValueError:
-            return {}
+    def files(self) -> list[StoredFile]:
+        """All of them, the main one first."""
+        return [self, *self.extra_files]
 
     @property
     def cover(self) -> Photo | None:
         return self.photos[0] if self.photos else None
+
+
+class SchematicFile(StoredFile, Base):
+    """The files of a schematic after the main one."""
+    __tablename__ = 'schematic_files'
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    schematic_id: Mapped[int] = mapped_column(ForeignKey('schematics.id', ondelete='CASCADE'), index=True)
+    position: Mapped[int] = mapped_column(Integer, default=0)
 
 
 class Photo(Base):
