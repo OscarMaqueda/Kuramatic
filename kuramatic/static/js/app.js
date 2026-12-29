@@ -411,6 +411,25 @@
     else { if (btn) btn.disabled = false; notice(form, failMsg()); }
   });
 
+  // favorites: saved in the background, the heart changes in place
+  document.addEventListener('submit', async e => {
+    const form = e.target;
+    if (e.defaultPrevented || !(form instanceof HTMLFormElement) || !form.matches('[data-fav-form]')) return;
+    e.preventDefault();
+    const btn = $('button', form), where = form.closest('.card')?.querySelector('.card-body') || $('.detail-title');
+    where.querySelector(':scope > [data-notice]')?.remove();
+    const body = new FormData(form);
+    body.set(btn.name, btn.value);
+    let res;
+    try {
+      res = await fetch(form.action, { method: 'POST', body, credentials: 'same-origin', headers: { Accept: 'application/json' } });
+      if (!res.ok || !(res.headers.get('content-type') || '').includes('json')) throw new Error(res.status);
+      res = await res.json();
+    } catch (err) { notice(where, failMsg(res)); return; }
+    btn.value = res.on ? '0' : '1';
+    btn.setAttribute('aria-pressed', String(res.on));
+  });
+
   // material icons the game has no picture for: a plain colour swatch instead of a broken image
   document.addEventListener('error', e => {
     const img = e.target;

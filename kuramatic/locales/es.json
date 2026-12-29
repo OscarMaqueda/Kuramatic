@@ -229,6 +229,8 @@
  "error.username_taken": "Ese nombre de usuario ya existe.",
  "error.version": "Pon una versión de Minecraft como 1.21.4 o 26.3.",
  "error.version_order": "Tiene que ser igual o más nueva que la mínima.",
+ "favorites.mark": "Favorito",
+ "favorites.title": "Favoritos",
  "foot.note": "Tus schematics, en tu servidor.",
  "foot.open_mode": "Modo abierto",
  "foot.open_mode_help": "KURAMATIC_AUTH=false: cualquiera que llegue a esta web puede subir, editar y borrar.",

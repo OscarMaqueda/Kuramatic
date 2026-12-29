@@ -45,6 +45,7 @@ Keep your <code>.litematic</code>, <code>.schem</code>, <code>.schematic</code> 
   video links are shown as a link). Every page says who uploaded it, apart from who built it.
 - **Ratings and comments**: 1 to 5 stars per account (not on your own uploads) and plain-text comments that their
   author or an admin can delete. They need accounts (`KURAMATIC_AUTH=true`).
+- **Favorites**: the heart keeps a schematic at hand, and the home page can show only those. Each account has its own.
 - **Markdown description.** Drag photos to order them; the star picks the cover.
 - **Tags inside tags**: `farm/bone` and `farm/sugar` are both in `farm`. Choosing `farm` finds everything inside it and
   shows its sub-tags to narrow it down. Administrators can rename a tag in the whole vault, or add and remove tags in all
@@ -162,7 +163,7 @@ main one first: `"files": [{"file": "small.litematic", "label": "Small"}, {"file
 - A post with the same name and the same files as one already in the vault is skipped, not updated.
 - Ratings, comments and uploaders are matched by username: create the missing accounts before importing. Otherwise
   those comments have no name, those ratings are left out and those posts belong to whoever imports them.
-- Accounts, passwords and settings are not exported: for a full copy, see Backups.
+- Accounts, passwords, favorites and settings are not exported: for a full copy, see Backups.
 
 ## Backups
 

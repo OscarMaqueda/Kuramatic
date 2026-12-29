@@ -43,9 +43,10 @@ def zip_response(name: str, write: Callable[[BinaryIO], None]) -> StreamingRespo
 
 @router.get('/export')
 def export_many(ids: str = '', q: str = '', tag: list[str] = Param(default=[]), version: str = '', format: str = '',
-                  viewer: Viewer = Depends(require_admin), db: Session = Depends(get_db)):
+                  fav: str = '', viewer: Viewer = Depends(require_admin), db: Session = Depends(get_db)):
     """The posts picked by hand (?ids=3,8,12); or everything a search finds (all its pages); or the whole vault."""
-    query = Query(q=q.strip()[:100], tags=clean_tag_filters(tag), version=version.strip()[:16], format=format)
+    query = Query(q=q.strip()[:100], tags=clean_tag_filters(tag), version=version.strip()[:16], format=format,
+                  favorites_of=viewer.user.id if fav and viewer.user else 0)
     picked = query.statement()
     if ids:
         picked = picked.where(Schematic.id.in_(parse_ids(ids)))

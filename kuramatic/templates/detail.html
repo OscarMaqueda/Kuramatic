@@ -39,6 +39,7 @@
       <svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>{{ t('detail.download') }}
       <span class="btn-sub">.{{ file.file_format }} · {{ file.file_size|filesize(t) }}</span>
     </a>
+    {% if viewer.user %}{% include 'partials/favorite.html' %}{% endif %}
     {% if can_edit %}
     <a class="btn" href="/s/{{ s.id }}/edit"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg>{{ t('detail.edit') }}</a>
     {% if viewer.is_admin %}<a class="btn" href="/s/{{ s.id }}/export" download title="{{ t('transfer.export_help') }}">{{ t('transfer.export') }}</a>{% endif %}

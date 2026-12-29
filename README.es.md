@@ -51,6 +51,8 @@ Guarda tus <code>.litematic</code>, <code>.schem</code>, <code>.schematic</code>
   estrella elige la portada. Cada ficha dice quién la subió, aparte del autor de la construcción.
 - **Valoraciones y comentarios**: de 1 a 5 estrellas por cuenta (no se vota lo propio) y comentarios de texto que
   borran su autor o un administrador. Hacen falta cuentas (`KURAMATIC_AUTH=true`).
+- **Favoritos**: el corazón guarda una schematic para tenerla a mano, y la portada puede enseñar solo esas. Cada cuenta tiene
+  los suyos.
 - **Tags dentro de tags**: `granja/hueso` y `granja/azúcar` están las dos en `granja`. Al elegir `granja` sale todo lo que
   tenga dentro, y aparecen sus subtags para afinar. Los administradores pueden renombrar un tag en todo el vault, o poner y
   quitar tags en todas las schematics que seleccionen.
@@ -168,7 +170,7 @@ tamaño, los materiales y la versión mínima se leen de cada archivo. Un post c
 - Un post con el mismo nombre y los mismos archivos que otro del vault se salta, no se actualiza.
 - Las valoraciones, los comentarios y quién subió cada una se asignan por nombre de usuario: crea antes las cuentas que
   falten. Si no, esos comentarios salen sin nombre, esas valoraciones se quedan fuera y esos posts son de quien importa.
-- Las cuentas, las contraseñas y la configuración no se exportan: para una copia completa, ver Copias de seguridad.
+- Las cuentas, las contraseñas, los favoritos y la configuración no se exportan: para una copia completa, ver Copias de seguridad.
 
 ## Copias de seguridad
 

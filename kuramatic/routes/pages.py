@@ -21,8 +21,8 @@ from ..db import get_db
 from ..models import Comment, Photo, Schematic, StoredFile
 from ..services import (FORMATS, MAX_FILES, PAGE_SIZE, SORTS, TAG_MAX, Fields, Query, add_photos, all_tags, apply_fields, order_photos,
                         COMMENT_MAX, COMMENT_MAX_DEPTH, add_comment, can_delete_comment, can_rate, clean_list, clean_tag_filters, comment_tree,
-                        delete_comment as remove_comment, delete_schematic, prune_unused, rate,
-                        same_file, search, set_files, tag_bars, tag_inside, user_rating)
+                        delete_comment as remove_comment, delete_schematic, favorites, prune_unused, rate,
+                        same_file, search, set_favorite, set_files, tag_bars, tag_inside, user_rating)
 from ..templating import render
 from .transfer import zip_response
 from .uploads import analyze_upload, upload_owner_ok
@@ -49,10 +49,11 @@ def _file(s: Schematic, key: str) -> StoredFile:
 
 @router.get('/')
 def browse(request: Request, q: str = '', tag: list[str] = Param(default=[]), version: str = '', format: str = '',
-           sort: str = 'new', page: int = 1,
+           fav: str = '', sort: str = 'new', page: int = 1,
            viewer: Viewer = Depends(require_view), db: Session = Depends(get_db)):
     query = Query(q=q.strip()[:100], tags=clean_tag_filters(tag), version=version.strip()[:16],
                   format=format if format in FORMATS else '',
+                  favorites_of=viewer.user.id if fav and viewer.user else 0,
                   sort=sort if sort in SORTS else 'new',
                   page=max(1, min(page, 10_000)))
     rows, total = search(db, query)
@@ -62,7 +63,7 @@ def browse(request: Request, q: str = '', tag: list[str] = Param(default=[]), ve
         rows, total = search(db, query)
     # the search as (key, value) pairs: `tag` can appear several times
     params = [(k, v) for k, v in (('q', query.q), *(('tag', t) for t in query.tags), ('version', query.version),
-                                  ('format', query.format),
+                                  ('format', query.format), ('fav', '1' if query.favorites_of else ''),
                                   ('sort', query.sort if query.sort != 'new' else '')) if v]
 
     def url(p: list[tuple[str, str]]) -> str:
@@ -92,11 +93,13 @@ def browse(request: Request, q: str = '', tag: list[str] = Param(default=[]), ve
         return url([(k, v) for k, v in params
                     if not (k == key and (value is None or v.lower() == value.lower()))])
 
-    filtered = any(k in ('q', 'tag', 'version', 'format') for k, _ in params)
+    filtered = any(k in ('q', 'tag', 'version', 'format', 'fav') for k, _ in params)
     pills = ([('q', '“' + query.q + '”', drop_url('q'))] if query.q else []) \
         + [('tag', '#' + t, drop_url('tag', t)) for t in query.tags] \
         + ([('version', query.version, drop_url('version'))] if query.version else []) \
-        + ([('format', '.' + query.format, drop_url('format'))] if query.format else [])
+        + ([('format', '.' + query.format, drop_url('format'))] if query.format else []) \
+        + ([('fav', '', drop_url('fav'))] if query.favorites_of else [])
+    fav_url = drop_url('fav') if query.favorites_of else url(params + [('fav', '1')])
     # the tag that can be renamed, and how long its new name can be: the tags inside it have to fit too
     tags = all_tags(db) if viewer.is_admin else []
     rename = query.tags[0] if len(query.tags) == 1 and any(tag_inside(t, query.tags[0]) for t in tags) else ''
@@ -104,6 +107,7 @@ def browse(request: Request, q: str = '', tag: list[str] = Param(default=[]), ve
     export_url = '/export' + url([(k, v) for k, v in params if k != 'sort'])[1:]
     return render(request, 'browse.html', export_url=export_url, rows=rows, total=total, query=query, pages=pages,
                   params=params, page_url=page_url, tag_url=tag_url, tag_on=tag_on, pills=pills, tagless_url=drop_url('tag'),
+                  fav_url=fav_url, favorites=favorites(db, viewer.user),
                   tag_bars=tag_bars(db, query.tags), all_tags=tags, rename=rename, rename_max=rename_max,
                   versions=versions.known_versions(), filtered=filtered)
 
@@ -120,7 +124,7 @@ def detail(request: Request, sid: int, slug: str = '', file: str = '', reply: in
     newer = s.extra_files and (versions.key(f.detected_version) or 0) > (s.version_min_key or 0)
     return render(request, 'detail.html', s=s, file=f, a=f.analysis, can_edit=viewer.can_edit(s),
                   version_min=f.detected_version if newer else s.version_min,
-                  comments_on=viewer.auth, can_rate=can_rate(viewer.user, s),
+                  comments_on=viewer.auth, can_rate=can_rate(viewer.user, s), favorites=favorites(db, viewer.user),
                   my_rating=user_rating(db, viewer.user, s), **_comments_ctx(s, reply, thread))
 
 
@@ -192,6 +196,17 @@ async def rate_schematic(request: Request, sid: int, viewer: Viewer = Depends(re
                 'count_text': (t('rating.count', n=t.number(n)) if n != 1 else t('rating.count_one')) if n else '',
                 'stars_html': str(stars_html(s.rating_avg))}
     return RedirectResponse(f'/s/{s.id}-{s.slug}#comments', 303)
+
+
+@router.post('/s/{sid}/favorite', dependencies=[Depends(require_csrf)])
+async def favorite(request: Request, sid: int, viewer: Viewer = Depends(require_view), db: Session = Depends(get_db)):
+    _member(request, viewer)
+    s = _load(db, sid)
+    on = (await request.form()).get('on') == '1'
+    set_favorite(db, viewer.user, s, on)
+    if 'application/json' in request.headers.get('accept', ''):
+        return {'on': on}
+    return RedirectResponse(f'/s/{s.id}-{s.slug}', 303)
 
 
 @router.post('/s/{sid}/comments', dependencies=[Depends(require_csrf)])

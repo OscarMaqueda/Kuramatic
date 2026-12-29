@@ -1,11 +1,15 @@
 """The web app end to end: setup, auth modes, uploads, permissions, search, API."""
 import gzip
 import io
+import json
 import re
+import zipfile
 
 from PIL import Image
+from sqlalchemy import select
 
-from kuramatic import storage
+from kuramatic import db, storage
+from kuramatic.models import Favorite
 
 from . import builders as b
 from .conftest import csrf_of, setup_admin
@@ -785,6 +789,47 @@ def test_deleting_a_user_recomputes_ratings(make_client):
     uid = re.findall(r'/admin/users/(\d+)/delete', page.text)[-1]
     admin.post(f'/admin/users/{uid}/delete', data={'csrf_token': csrf_of(page.text)})
     assert admin.get(f'/api/schematics/{sid}').json()['rating_count'] == 0
+
+
+def test_favorites(make_client):
+    admin = make_client(KURAMATIC_REGISTRATION='true', KURAMATIC_PUBLIC='true')
+    setup_admin(admin)
+    a, b_ = (upload(admin, name=name, tags='Tower')[0] for name in ('Alpha', 'Beta'))
+    fan = make_client(KURAMATIC_REGISTRATION='true', KURAMATIC_PUBLIC='true')
+    _register(fan, 'fan')
+
+    def mark(c, loc, on='1', **headers):
+        return c.post(f'/s/{loc.split("/")[2].split("-")[0]}/favorite', data={'csrf_token': csrf_of(c.get(loc).text), 'on': on}, headers=headers)
+
+    def shown(c, url='/?fav=1'):
+        return re.findall(r'<h2 class="card-title"><a[^>]*>([^<]*)', c.get(url).text)
+    assert mark(fan, a, accept='application/json').json() == {'on': True} and mark(fan, a).headers['location'] == a    # twice: the same
+    assert shown(fan) == ['Alpha'] and shown(admin) == []                         # each account has its own
+    assert shown(fan, '/?fav=1&tag=Tower&q=beta') == [] and len(shown(fan, '/')) == 2
+    page = fan.get('/?tag=Tower&fav=1').text
+    assert page.count('aria-pressed="true"') == 1 and 'name="fav" value="1"' in page
+    assert re.search(r'fav-filter is-on" href="/\?tag=Tower"', page) and '>Favorites<svg' in page
+    assert 'aria-pressed="true"' in fan.get(a).text and 'aria-pressed="true"' not in admin.get(a).text
+    # "export these results" exports what is shown, not the whole vault
+    mark(admin, b_)
+    assert 'href="/export?fav=1"' in admin.get('/?fav=1').text
+    with zipfile.ZipFile(io.BytesIO(admin.get('/export?fav=1').content)) as z:
+        assert [p['name'] for p in json.loads(z.read('posts.json'))['posts']] == ['Beta']
+    assert mark(fan, a, on='0', accept='application/json').json() == {'on': False} and shown(fan) == []
+
+    # they go with the schematic and with the account
+    mark(fan, a), mark(fan, b_)
+    admin.post(f'{a.rsplit("-", 1)[0]}/delete', data={'csrf_token': csrf_of(admin.get('/').text)})
+    assert shown(fan) == ['Beta']
+    page = admin.get('/admin/users').text
+    admin.post(f"/admin/users/{re.findall(r'/admin/users/([0-9]+)/delete', page)[-1]}/delete", data={'csrf_token': csrf_of(page)})
+    with next(db.get_db()) as s:
+        assert [f.schematic_id for f in s.scalars(select(Favorite))] == [2]        # only the admin's
+
+    visitor = make_client(KURAMATIC_PUBLIC='true')
+    assert 'data-fav-form' not in visitor.get('/').text and len(shown(visitor)) == 1    # nobody's favorites: no filter
+    r = visitor.post('/s/2/favorite', data={'csrf_token': csrf_of(visitor.get('/login').text), 'on': '1'})
+    assert r.status_code == 303 and '/login' in r.headers['location']
 
 
 def test_user_admin_routes_do_not_exist_without_accounts(make_client):

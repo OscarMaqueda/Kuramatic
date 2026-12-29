@@ -173,3 +173,11 @@ class Rating(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
     stars: Mapped[int] = mapped_column(Integer)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+
+class Favorite(Base):
+    """The schematics each account keeps at hand; only that account sees them."""
+    __tablename__ = 'favorites'
+
+    user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    schematic_id: Mapped[int] = mapped_column(ForeignKey('schematics.id', ondelete='CASCADE'), primary_key=True)

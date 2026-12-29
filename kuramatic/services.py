@@ -8,11 +8,11 @@ import unicodedata
 from dataclasses import dataclass, field
 from urllib.parse import urlparse
 
-from sqlalchemy import Select, and_, func, or_, select, update
+from sqlalchemy import Select, and_, delete, func, insert, or_, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from . import images, models, storage, versions
-from .models import (FILE_COLUMNS, Comment, Photo, Rating, Schematic, SchematicFile, StoredFile, Tag, User,
+from .models import (FILE_COLUMNS, Comment, Favorite, Photo, Rating, Schematic, SchematicFile, StoredFile, Tag, User,
                      schematic_tags)
 from .schematic.analyze import Analysis
 
@@ -269,6 +269,7 @@ class Query:
     tags: list[str] = field(default_factory=list)       # all of them (each one narrows the results), with their sub-tags
     version: str = ''
     format: str = ''
+    favorites_of: int = 0                               # only the favorites of this account
     sort: str = 'new'
     page: int = 1
 
@@ -283,6 +284,8 @@ class Query:
         if self.format in FORMATS:
             stmt = stmt.where(or_(Schematic.file_format == self.format,
                                   Schematic.extra_files.any(SchematicFile.file_format == self.format)))
+        if self.favorites_of:
+            stmt = stmt.where(Schematic.id.in_(select(Favorite.schematic_id).where(Favorite.user_id == self.favorites_of)))
         k = versions.key(self.version)
         if k:
             stmt = stmt.where(and_(Schematic.version_min_key.is_not(None), Schematic.version_min_key <= k,
@@ -426,6 +429,19 @@ def refresh_rating(db: Session, s: Schematic) -> None:
     """Recompute the schematic's stored average from its ratings."""
     avg, n = db.execute(select(func.avg(Rating.stars), func.count()).where(Rating.schematic_id == s.id)).one()
     s.rating_avg, s.rating_count = (float(avg) if n else None), int(n)
+
+
+def favorites(db: Session, user: User | None) -> set[int]:
+    """Ids of the schematics this account has as favorites."""
+    return set(db.scalars(select(Favorite.schematic_id).where(Favorite.user_id == user.id))) if user else set()
+
+
+def set_favorite(db: Session, user: User, s: Schematic, on: bool) -> None:
+    if on:
+        db.execute(insert(Favorite).prefix_with('OR IGNORE').values(user_id=user.id, schematic_id=s.id))
+    else:
+        db.execute(delete(Favorite).where(Favorite.user_id == user.id, Favorite.schematic_id == s.id))
+    db.commit()
 
 
 def delete_user(db: Session, user: User) -> None:

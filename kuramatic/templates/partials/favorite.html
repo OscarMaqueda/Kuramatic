@@ -1,0 +1,5 @@
+{% set on = s.id in favorites %}
+<form class="fav-form" method="post" action="/s/{{ s.id }}/favorite" data-fav-form>
+  <input type="hidden" name="csrf_token" value="{{ csrf }}">
+  <button class="btn btn-icon fav-btn" name="on" value="{{ 0 if on else 1 }}" aria-pressed="{{ 'true' if on else 'false' }}" title="{{ t('favorites.mark') }}" aria-label="{{ t('favorites.mark') }}"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg></button>
+</form>

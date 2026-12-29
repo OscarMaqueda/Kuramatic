@@ -229,6 +229,8 @@
  "error.username_taken": "That username is already taken.",
  "error.version": "Use a Minecraft version like 1.21.4 or 26.3.",
  "error.version_order": "Must be the same as or newer than the minimum.",
+ "favorites.mark": "Favorite",
+ "favorites.title": "Favorites",
  "foot.note": "Your schematics, on your server.",
  "foot.open_mode": "Open mode",
  "foot.open_mode_help": "KURAMATIC_AUTH=false: anyone who can reach this site can upload, edit and delete.",

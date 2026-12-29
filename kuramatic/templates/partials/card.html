@@ -18,6 +18,7 @@
     {% if vl %}<span class="badge badge-version">{{ vl }}</span>{% endif %}
     {% if s.extra_files %}<span class="badge badge-files">{{ t('browse.files', n=s.files|length) }}</span>{% endif %}
   </a>
+  {% if viewer.user %}{% include 'partials/favorite.html' %}{% endif %}
   <div class="card-body">
     <h2 class="card-title"><a href="/s/{{ s.id }}-{{ s.slug }}">{{ s.name }}</a></h2>
     <p class="card-meta">

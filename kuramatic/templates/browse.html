@@ -25,6 +25,10 @@
   <form class="filters" method="get" action="/" data-autosubmit>
     {% if query.q %}<input type="hidden" name="q" value="{{ query.q }}">{% endif %}
     {% for tg in query.tags %}<input type="hidden" name="tag" value="{{ tg }}">{% endfor %}
+    {% if viewer.user %}
+    {% if query.favorites_of %}<input type="hidden" name="fav" value="1">{% endif %}
+    <a class="btn fav-filter {{ 'is-on' if query.favorites_of }}" href="{{ fav_url }}" {{ 'aria-current=true' if query.favorites_of }}><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg>{{ t('favorites.title') }}</a>
+    {% endif %}
     <label class="select">
       <span class="sr-only">{{ t('browse.works_in') }}</span>
       <select name="version">
@@ -63,7 +67,7 @@
 
 {% if filtered %}
 <p class="active-filters">
-  {% for key, label, href in pills %}
+  {% for key, label, href in pills %}{% set label = label or t('favorites.title') %}
   <a class="pill pill-x" href="{{ href }}" title="{{ t('browse.remove_filter') }}" aria-label="{{ t('browse.remove_filter') }}: {{ label }}">{{ label }}<svg class="ic ic-sm" aria-hidden="true"><use href="#i-x"/></svg></a>
   {% endfor %}
   {% if rename %}<button class="link pick-start" type="button" data-open-dialog="rename-dialog">{{ t('tags.rename') }}</button>{% endif %}
