@@ -100,8 +100,9 @@ materiales. Los demás idiomas no van en el jar: Mojang los publica aparte. La d
 | `kuramatic/data/blocks.json.gz` (42 KB) | Color medio (arriba, lado y abajo), opacidad y forma de cada uno de los 1.284 bloques, más el color de 759 objetos planos. Son números sacados del juego, no texturas. Se usan cuando no hay texturas importadas, y para calcular la versión mínima y los materiales. |
 | `kuramatic/data/block_names.json.gz` (42 KB) | El historial oficial de nombres. Incluye la tabla del *Flattening* de la 1.13 (IDs numéricos como `38:0` y nombres de la 1.12 como `red_flower[type=poppy]` → `poppy`) y todos los renombres posteriores con su DataVersion (`grass_path` → `dirt_path`, `grass` → `short_grass`, `chain` → `iron_chain`…). |
 | `kuramatic/data/versions.json` (29 KB) | Cada release desde la 1.13, su DataVersion y los bloques que añadió. |
+| `kuramatic/data/block_defaults.json.gz` (6 KB) | Las propiedades por defecto de cada bloque (`oak_log` → `axis=y`), para los archivos que no las traen. |
 
-Las tres tablas las genera el mantenedor a partir de un `.jar` oficial, con los scripts de [`tools/mcdata`](tools/mcdata).
+Las cuatro tablas las genera el mantenedor a partir de un `.jar` oficial, con los scripts de [`tools/mcdata`](tools/mcdata).
 El historial de nombres se lee del propio DataFixer de Minecraft, con un pequeño intérprete de bytecode
 ([`tools/mcdata/jvm.py`](tools/mcdata/jvm.py)). Así, las schematics antiguas se actualizan igual que lo hace el juego.
 

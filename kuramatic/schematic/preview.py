@@ -36,7 +36,7 @@ from PIL import Image
 from ..mcassets import fallback
 from ..mcassets.geometry import OPPOSITE, UP, WORLD_SHADE
 
-VERSION = 3
+VERSION = 4                # goes up when the views already stored must be built again
 MAX_INSTANCES = 4_000_000
 MAX_QUADS = 65_535
 COVERED = 1

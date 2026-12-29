@@ -42,6 +42,16 @@ def test_modernize():
     assert mcdata.legacy_numeric(38, 0) == 'minecraft:poppy'
 
 
+def test_blocks_saved_without_properties_are_the_default_ones():
+    assert mcdata.modernize('minecraft:oak_log', None) == 'minecraft:oak_log[axis=y]'
+    assert mcdata.modernize('minecraft:oak_log[axis=x]', None) == 'minecraft:oak_log[axis=x]'
+    assert mcdata.modernize('minecraft:stone', None) == 'minecraft:stone'
+    stairs = mcdata.parse_state(mcdata.modernize('minecraft:oak_stairs[half=top]', None))[1]
+    assert (stairs['half'], stairs['facing'], stairs['shape']) == ('top', 'north', 'straight')
+    # made of six thin parts, one per side: none was picked, and it was drawn as a sheet
+    assert mcdata.look(mcdata.modernize('minecraft:red_mushroom_block', None)).box == mcdata.FULL
+
+
 def test_materials_rules():
     counts = {
         'minecraft:red_bed[facing=north,occupied=false,part=foot]': 1,

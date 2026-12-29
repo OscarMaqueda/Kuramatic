@@ -457,7 +457,7 @@ def test_static_files_and_previews_are_safe_to_cache(make_client):
     assert 'immutable' in c.get(css.group(1)).headers['cache-control']
     assert c.get('/static/css/app.css').headers['cache-control'] == 'no-cache'
     src = re.search(r'data-viewer="([^"]+)"', html).group(1).replace('&amp;', '&')
-    assert '?v=v3-' in src
+    assert '?v=v4-' in src
     assert 'immutable' in c.get(src).headers['cache-control']
     sid = loc.split('/')[2].split('-')[0]
     assert c.get(f'/s/{sid}/preview.krv?v=old').headers['cache-control'] == 'private, no-cache'

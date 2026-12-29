@@ -3,7 +3,7 @@
     /data/kuramatic.db                  database
     /data/secret.key                    session signing key (if not given by env)
     /data/files/<stored>                schematic files (random names, original name in the DB)
-    /data/previews/<stored>.v<N>-<A>.krv.gz   3D viewer data of a file (N = format version, A = imported
+    /data/previews/<stored>.v<N>-<A>.krv.gz   3D viewer data of a file (N = preview.VERSION, A = imported
                                         textures; rebuilt when either changes)
     /data/assets/                       Minecraft models and textures (see mcassets/store.py)
     /data/photos/<stored>.webp          photos (max 2048 px) and <stored>-thumb.webp (640 px)

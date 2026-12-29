@@ -40,6 +40,11 @@ def appearance_table() -> dict:
 
 
 @lru_cache(maxsize=None)
+def defaults() -> dict:
+    return _load('block_defaults.json.gz')
+
+
+@lru_cache(maxsize=None)
 def versions() -> dict:
     return _load('versions.json')
 
@@ -119,7 +124,8 @@ def _renames_after(data_version: int) -> tuple[tuple[str, str], ...]:
 
 def modernize(state: str, data_version: int | None) -> str:
     """Upgrade a block state saved with `data_version` to today's name, the same way
-    Minecraft's DataFixer does when it loads an old structure."""
+    Minecraft's DataFixer does when it loads an old structure. Properties the file does not
+    have get the block's default value, as in the game."""
     name, props = parse_state(state)
     dv = data_version if data_version is not None else FLATTENING_DATA_VERSION
     if dv < FLATTENING_DATA_VERSION:
@@ -128,7 +134,7 @@ def modernize(state: str, data_version: int | None) -> str:
     for old, new in _renames_after(dv):
         if name == old:
             name = new
-    return state_string(name, props)
+    return state_string(name, defaults().get(name.removeprefix('minecraft:'), {}) | props)
 
 
 # ------------------------------------------------------------------ appearance

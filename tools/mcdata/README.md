@@ -1,6 +1,6 @@
 # Updating Kuramatic's Minecraft data
 
-Kuramatic ships three small files in `kuramatic/data/` so that the app never needs a game jar nor an internet
+Kuramatic ships four small files in `kuramatic/data/` so that the app never needs a game jar nor an internet
 connection. When a new Minecraft release comes out, regenerate them from that release's **client** jar.
 These scripts run on the maintainer's machine only; nothing here is part of the Docker image.
 
@@ -16,7 +16,15 @@ These scripts run on the maintainer's machine only; nothing here is part of the 
    python3 tools/mcdata/extract_blocks.py  client.jar   # colours, opacity and shapes per block
    ```
 
-3. Run the tests (`python -m pytest`) and look at a few builds in the 3D view.
+3. The default properties come from the report that the **server** jar of the same release writes (needs the Java
+   version the game asks for):
+
+   ```bash
+   java -DbundlerMainClass=net.minecraft.data.Main -jar server.jar --reports
+   python3 tools/mcdata/extract_defaults.py generated/reports/blocks.json
+   ```
+
+4. Run the tests (`python -m pytest`) and look at a few builds in the 3D view.
 
 ## How the name history is extracted
 
