@@ -68,6 +68,7 @@ def test_each_file_has_its_own_view_and_download(make_client):
     for page in (main, last):
         assert page.count('data-keep-view') == 3 and '>farm</a>' in page          # no name given: the file's
     assert '1.16+' in main and '1.21.4+' in last                    # each one says what it needs
+    assert f'data-materials="{files[2]["key"]}"' in last and last.count('data-material>') == 1        # ticked off apart
     assert 'Stone' in main and 'Pale Oak Planks' in last and 'Pale Oak Planks' not in main
     assert f'/s/{sid}/download?file={files[2]["key"]}"' in last and f'/s/{sid}/download"' in main
     for f, data in zip(files, (STONE, CHERRY, PALE)):

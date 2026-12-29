@@ -153,15 +153,16 @@
   <div class="panel-tools mat-tools">
     <label class="mini-search"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-search"/></svg>
       <input type="search" id="mat-filter" placeholder="{{ t('detail.filter') }}" data-filter-table="mat-table" aria-label="{{ t('detail.filter') }}"></label>
+    <button class="btn btn-ghost btn-sm" type="button" data-materials-clear hidden>{{ t('detail.untick') }}</button>
     <button class="btn btn-ghost btn-sm" type="button" data-copy-materials="mat-table" data-done="{{ t('detail.copied') }}"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-copy"/></svg>{{ t('detail.copy') }}</button>
   </div>
-  <table class="mat-table" id="mat-table">
+  <table class="mat-table" id="mat-table" data-materials="{{ file.file_key }}">
     <thead><tr><th class="sr-only">{{ t('detail.icon') }}</th><th>{{ t('detail.item') }}</th><th class="num">{{ t('detail.count') }}</th><th class="num hide-sm">{{ t('detail.stacks') }}</th></tr></thead>
     <tbody>
     {% for m in mats %}
       <tr data-name="{{ display_name(m.item)|lower }} {{ m.item }}">
-        <td class="mat-ico">{{ material_icon(m.item) }}</td>
-        <td>{{ display_name(m.item) }}{% if is_creative(m.item) %} <span class="pill pill-sm">{{ t('detail.creative') }}</span>{% endif %}</td>
+        <td class="mat-ico"><label><input type="checkbox" id="mat-{{ loop.index }}" value="{{ m.item }}" data-material>{{ material_icon(m.item) }}</label></td>
+        <td><label for="mat-{{ loop.index }}">{{ display_name(m.item) }}</label>{% if is_creative(m.item) %} <span class="pill pill-sm">{{ t('detail.creative') }}</span>{% endif %}</td>
         <td class="num mono">{{ t.number(m.count) }}</td>
         <td class="num muted hide-sm">{{ stacks(m.count, stack_size(m.item)) }}</td>
       </tr>

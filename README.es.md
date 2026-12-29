@@ -35,7 +35,8 @@ Guarda tus <code>.litematic</code>, <code>.schem</code>, <code>.schematic</code>
   ordenan arrastrando. La ficha tiene un selector, y la vista 3D, el tamaño, los materiales, la versión y la descarga son los
   de la variante elegida.
 - **Lista de materiales**: objetos en vez de bloques (la cama cuenta una vez, la losa doble
-  dos, el agua son cubos…), con stacks y shulkers, los iconos del inventario del juego, filtro y botón de copiar.
+  dos, el agua son cubos…), con stacks y shulkers, los iconos del inventario del juego, filtro y botón de copiar. Puedes ir
+  marcando los que ya tienes mientras los reúnes; se acuerda el navegador.
 - **Vista 3D en el navegador** con los modelos y texturas reales de cada bloque (escaleras, vallas, camas, cofres,
   estandartes, cabezas…), el sombreado de caras y la oclusión ambiental de Minecraft:
   - girar, desplazar y hacer zoom hacia el puntero, que no se queda atascado delante de una pared: sigue a través;

@@ -692,6 +692,24 @@
       } catch (e) { /* clipboard blocked: nothing to do */ }
     }));
 
+    // materials: the ones already gathered are ticked off, and remembered in this browser for each file
+    $$('[data-materials]').forEach(table => {
+      const key = `kuramatic-materials-${table.dataset.materials}`;
+      const boxes = $$('[data-material]', table), clear = $('[data-materials-clear]');
+      let ticked = [];
+      try { ticked = JSON.parse(localStorage.getItem(key)) || []; } catch (e) { /* not available: only until the page changes */ }
+      boxes.forEach(b => { b.checked = ticked.includes(b.value); });
+      const paint = () => { clear.hidden = !boxes.some(b => b.checked); };
+      const save = () => {
+        const now = boxes.filter(b => b.checked).map(b => b.value);
+        try { if (now.length) localStorage.setItem(key, JSON.stringify(now)); else localStorage.removeItem(key); } catch (e) { /* ignore */ }
+        paint();
+      };
+      table.addEventListener('change', save);
+      clear.addEventListener('click', () => { boxes.forEach(b => { b.checked = false; }); save(); });
+      paint();
+    });
+
     // rating: saved in the background, the stars and the average update in place
     $$('[data-rate-form]').forEach(form => form.addEventListener('submit', async e => {
       e.preventDefault();

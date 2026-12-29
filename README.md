@@ -31,7 +31,8 @@ Keep your <code>.litematic</code>, <code>.schem</code>, <code>.schematic</code> 
 - **Several files in one schematic**, for the variants of a build: upload them together, name them, drag them into order. The
   page has a selector, and the 3D view, the size, the materials, the version and the download are those of the chosen one.
 - **Material list**: items instead of blocks (beds count once, double slabs twice, water becomes
-  buckets…), stacks and shulker boxes, the game's own inventory icons, filter and copy to clipboard.
+  buckets…), stacks and shulker boxes, the game's own inventory icons, filter and copy to clipboard. Tick off the ones you
+  already have while you gather them; the browser remembers it.
 - **3D preview in the browser** with the real block models and textures (stairs, fences, beds, chests, banners,
   heads…), Minecraft's face shading and ambient occlusion. Orbit, pan, and zoom towards the pointer that never gets
   stuck in front of a wall (it keeps going through), walk with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>

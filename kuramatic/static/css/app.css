@@ -298,7 +298,7 @@ a.chip:hover { border-color: var(--line-2); background: var(--surface-3); }
 .mat-open .ic { transition: transform .2s; }
 .materials[open] .mat-open .ic { transform: rotate(180deg); }
 .materials[open] > summary { border-bottom: 1px solid var(--line); }
-.mat-tools { padding: 12px 20px 4px; justify-content: flex-end; }
+.mat-tools { padding: 12px 20px 4px; justify-content: flex-end; flex-wrap: wrap; }
 .materials .mat-table { margin: 0 0 8px; }
 .materials .mat-table th:first-child, .materials .mat-table td:first-child { padding-left: 20px; }
 .materials .mat-table th:last-child, .materials .mat-table td:last-child { padding-right: 20px; }
@@ -312,7 +312,12 @@ a.chip:hover { border-color: var(--line-2); background: var(--surface-3); }
 .mat-table td, .table td { padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 .mat-table tbody tr:hover, .table tbody tr:hover { background: var(--surface-2); }
 .mat-table .num, .table .num { text-align: right; }
-.mat-ico { width: 64px; }           /* border-box: 20 + 32 + 10 px; narrower squashed the icons */
+.mat-ico { width: 92px; }           /* border-box: 20 + 18 + 12 + 32 + 10 px; narrower squashed the icons */
+.mat-ico label { display: flex; align-items: center; gap: 12px; }
+.mat-ico input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.mat-table label { cursor: pointer; }
+.mat-table tr:has([data-material]:checked) :is(td:not(.mat-ico), .mi) { opacity: .45; }
+.mat-table tr:has([data-material]:checked) [for] { text-decoration: line-through; }
 .mi { display: block; width: 32px; height: 32px; max-width: none; flex: none; }
 svg.mi { image-rendering: pixelated; }
 /* ratings (under the title) */
