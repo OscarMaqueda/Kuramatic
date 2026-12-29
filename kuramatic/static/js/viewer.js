@@ -129,6 +129,16 @@ function instances(d) {
   return { opaque: opaque.b, glass: glass.b, nOpaque: n - ct, nGlass: ct };
 }
 
+// centre of every see-through face, in grid coordinates
+function centres(data, count, quads) {
+  const mid = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const q = data[i * 5 + 3] * 28;
+    for (let a = 0; a < 3; a++) mid[i * 3 + a] = data[i * 5 + a] + (quads[q + a] + quads[q + 4 + a] + quads[q + 8 + a] + quads[q + 12 + a]) / 4;
+  }
+  return mid;
+}
+
 function quadTexture(gl, quads, count) {
   const rows = Math.max(1, Math.ceil(count / 256)), width = 256 * 7;
   const data = new Float32Array(width * rows * 4);
@@ -228,9 +238,12 @@ class Viewer {
       gl.enableVertexAttribArray(0); gl.vertexAttribIPointer(0, 4, gl.UNSIGNED_SHORT, 10, 0); gl.vertexAttribDivisor(0, 1);
       gl.enableVertexAttribArray(1); gl.vertexAttribIPointer(1, 2, gl.UNSIGNED_BYTE, 10, 8); gl.vertexAttribDivisor(1, 1);
       gl.bindVertexArray(null);
-      return { vao: v, count };
+      return { vao: v, count, buffer: b };
     };
     this.layers = [vao(inst.opaque, inst.nOpaque), vao(inst.glass, inst.nGlass)];
+    const data = new Uint16Array(inst.glass);
+    Object.assign(this.layers[1], { data, mid: centres(data, inst.nGlass, d.quads), out: new Uint16Array(data.length),
+      bucket: new Uint16Array(inst.nGlass), from: null, next: 0 });
     this.reset();
     this.setupLayerSlider(sy);
     this.el.classList.add('ready');
@@ -293,9 +306,36 @@ class Viewer {
     return mul(perspective(FOV, aspect, near, far), lookAt(eye, at));
   }
 
+  // See-through faces are drawn from far to near: otherwise the ones behind paint over the ones in front.
+  // In big builds sorting takes a while, so on the move it rests four times what the last one took.
+  sortGlass(now) {
+    const { count, data, mid, out, bucket, buffer, from, next } = this.layers[1], gl = this.gl;
+    const [x, y, z] = add(this.pose().eye, this.offset);
+    if (count < 2 || (from && from[0] === x && from[1] === y && from[2] === z)) return;
+    const start = performance.now();
+    if (!now && start < next) { this.dirty = true; return; }
+    const reach = Math.hypot(x - this.offset[0], y - this.offset[1], z - this.offset[2]) + this.radius + 2;   // farther than any face
+    const step = 65535 / reach, places = new Uint32Array(65537);
+    for (let i = 0; i < count; i++) {
+      const dx = mid[i * 3] - x, dy = mid[i * 3 + 1] - y, dz = mid[i * 3 + 2] - z;
+      bucket[i] = Math.max(0, 65535 - Math.sqrt(dx * dx + dy * dy + dz * dz) * step);
+      places[bucket[i] + 1]++;
+    }
+    for (let b = 0; b < 65536; b++) places[b + 1] += places[b];
+    for (let i = 0; i < count; i++) {
+      const to = places[bucket[i]]++ * 5, k = i * 5;
+      out[to] = data[k]; out[to + 1] = data[k + 1]; out[to + 2] = data[k + 2]; out[to + 3] = data[k + 3]; out[to + 4] = data[k + 4];
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, out);
+    const end = performance.now();
+    Object.assign(this.layers[1], { from: [x, y, z], next: end + 4 * (end - start) });
+  }
+
   draw(clear = [0, 0, 0, 0]) {
     const gl = this.gl;
     this.resize();
+    this.sortGlass();
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(...clear);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -430,6 +470,7 @@ class Viewer {
   async capture() {
     const bg = getComputedStyle(document.documentElement).getPropertyValue('--surface-2').trim() || '#1d222b';
     const c = /^#([0-9a-f]{6})$/i.exec(bg) ? parseInt(bg.slice(1), 16) : 0x1d222b;
+    this.sortGlass(true);
     this.draw([(c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255, 1]);
     return new Promise(resolve => this.canvas.toBlob(b => { this.dirty = true; resolve(b); }, 'image/png'));
   }
