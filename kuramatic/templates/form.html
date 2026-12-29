@@ -10,6 +10,7 @@
   <span class="file-text">
     <input class="file-label" name="file_label" value="{{ r.label }}" maxlength="60" placeholder="{{ t('form.file_label') }}" aria-label="{{ t('form.file_label') }}" autocomplete="off">
     <span class="file-about"><span class="badge-main">{{ t('form.main_file') }}</span> <span data-file-about>{{ r.name }}{% if r.size %} · {{ r.size|join(' × ') }}{% endif %}{% if r.version %} · {{ r.version }}+{% endif %}</span></span>
+    <span class="file-duplicate" data-file-duplicate {{ 'hidden' if not r.duplicate }}>{{ t('form.duplicate') }} <a class="link" href="{{ r.duplicate.url if r.duplicate }}" target="_blank">{{ r.duplicate.name if r.duplicate }}</a></span>
     <span class="file-removed">{{ t('form.will_remove') }}</span>
   </span>
   <button class="photo-btn" type="button" data-file-view hidden title="{{ t('form.view_file') }}" aria-label="{{ t('form.view_file') }}"><svg class="ic" aria-hidden="true"><use href="#i-cube"/></svg></button>

@@ -510,6 +510,7 @@ dialog::backdrop { background: rgba(5, 7, 10, .72); backdrop-filter: blur(3px); 
 .file-label { width: 100%; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); padding: 6px 10px; outline: none; }
 .file-label:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .file-about { font-size: .82rem; color: var(--muted); overflow-wrap: anywhere; }
+.file-duplicate { color: var(--amber); font-size: .82rem; overflow-wrap: anywhere; }
 .badge-main { display: none; color: var(--accent); font-weight: 700; }
 .file-removed { display: none; color: var(--danger); font-size: .82rem; font-weight: 600; }
 .file-item.is-removed .file-label, .file-item.is-removed .file-about { opacity: .45; }

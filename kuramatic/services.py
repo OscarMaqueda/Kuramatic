@@ -149,6 +149,13 @@ def stage_upload(data: bytes, filename: str, result: Analysis, uid: int | None) 
     return token
 
 
+def same_file(db: Session, sha256: str) -> dict | None:
+    """The schematic that already has this very file, if any: {'name', 'url'}."""
+    s = db.scalar(select(Schematic).where(or_(
+        Schematic.file_sha256 == sha256, Schematic.extra_files.any(SchematicFile.file_sha256 == sha256))).limit(1))
+    return {'name': s.name, 'url': f'/s/{s.id}-{s.slug}'} if s else None
+
+
 def attach_file(f: StoredFile, token: str) -> None:
     """Move a pending upload (file + preview + analysis) onto a schematic or one of its other files."""
     meta = storage.read_pending(token)

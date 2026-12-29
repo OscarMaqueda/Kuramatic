@@ -111,6 +111,12 @@ window.Kuramatic.onPage(carry => {
     if (info.thumbnail_url) li.dataset.thumbnail = '';
     $('[data-file-about]', li).textContent = [info.filename, info.size.join(' × '), li.dataset.version && `${li.dataset.version}+`]
       .filter(Boolean).join(' · ');
+    if (info.duplicate) {
+      const note = $('[data-file-duplicate]', li), link = $('a', note);
+      link.href = info.duplicate.url;
+      link.textContent = info.duplicate.name;
+      note.hidden = false;
+    }
     setInfo(li, info);
     fileList.append(li);
     draggable(li, syncFiles, true);

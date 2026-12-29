@@ -28,6 +28,7 @@ Keep your <code>.litematic</code>, <code>.schem</code>, <code>.schematic</code> 
 - **Upload a schematic and it fills itself in.** Kuramatic reads the file and finds its size, block count, author,
   the Minecraft version that exported it and, more useful, the **minimum version its blocks need**
   (a build with pale oak cannot be pasted before 1.21.4). The `{1.21.4+} Name.nbt` naming convention is understood too.
+  If that very file is already in the vault, it says where.
 - **Several files in one schematic**, for the variants of a build: upload them together, name them, drag them into order. The
   page has a selector, and the 3D view, the size, the materials, the version and the download are those of the chosen one.
 - **Material list**: items instead of blocks (beds count once, double slabs twice, water becomes

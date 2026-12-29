@@ -132,6 +132,23 @@ def test_an_upload_that_is_gone_is_not_left_out_in_silence(make_client):
     assert c.get('/api/schematics').json()['total'] == 0
 
 
+def test_a_file_that_is_already_there_is_pointed_out(make_client):
+    c = make_client()
+    setup_admin(c)
+    loc = publish(c, [(STONE, ''), (CHERRY, 'b')], name='The <first>')
+
+    def ask(data):
+        return c.post('/api/uploads', files={'file': ('other name.nbt', data)}, headers={'X-CSRF-Token': csrf_of(c.get('/upload').text)}).json()
+    assert ask(PALE)['duplicate'] is None
+    for data in (STONE, CHERRY):                                                 # the main file or any other
+        assert ask(data)['duplicate'] == {'name': 'The <first>', 'url': loc}
+    # a form sent back with errors still says so, and it is only a notice: the file can be uploaded
+    form = {'csrf_token': csrf_of(c.get('/upload').text), 'token': [ask(STONE)['token']], 'file_label': ['']} | FIELDS
+    r = c.post('/upload', data=form)
+    assert r.status_code == 422 and f'href="{loc}" target="_blank">The &lt;first&gt;</a>' in r.text
+    assert publish(c, [(STONE, '')], name='Second') != loc
+
+
 def test_without_javascript(make_client):
     c = make_client()
     setup_admin(c)

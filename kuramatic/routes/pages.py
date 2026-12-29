@@ -20,7 +20,7 @@ from ..models import Comment, Photo, Schematic, StoredFile
 from ..services import (FORMATS, MAX_FILES, PAGE_SIZE, SORTS, TAG_MAX, Fields, Query, add_photos, all_tags, apply_fields, order_photos,
                         COMMENT_MAX, COMMENT_MAX_DEPTH, add_comment, can_delete_comment, can_rate, clean_list, clean_tag_filters, comment_tree,
                         delete_comment as remove_comment, delete_schematic, prune_unused, rate,
-                        search, set_files, tag_bars, tag_inside, user_rating)
+                        same_file, search, set_files, tag_bars, tag_inside, user_rating)
 from ..templating import render
 from .uploads import analyze_upload, upload_owner_ok
 
@@ -332,14 +332,14 @@ def _saved_row(f: StoredFile) -> dict:
             'size': [f.size_x, f.size_y, f.size_z], 'version': f.detected_version, 'thumbnail': False, 'removed': False}
 
 
-def _pending_row(token: str, meta: dict) -> dict:
+def _pending_row(db: Session, token: str, meta: dict) -> dict:
     info = meta['info']
     return {'key': token, 'label': '', 'name': meta['filename'], 'size': info['size'],
             'version': (info.get('filename_version') or [None])[0] or (info.get('min_version') or {}).get('version'),
-            'thumbnail': bool(meta.get('thumbnail')), 'removed': False}
+            'thumbnail': bool(meta.get('thumbnail')), 'removed': False, 'duplicate': same_file(db, info['sha256'])}
 
 
-async def _files_from_form(form, viewer: Viewer, s: Schematic | None) -> tuple[list[dict], dict]:
+async def _files_from_form(db: Session, form, viewer: Viewer, s: Schematic | None) -> tuple[list[dict], dict]:
     """The rows of the file list, in the order of the form, and the errors in them. Each row sends its key
     (`token`: 'e:<stored>' for a saved file, or the token of an analysed upload), its `file_label` and,
     to take it out, a `file_delete`. A plain `file` field (no JavaScript) adds more."""
@@ -352,7 +352,7 @@ async def _files_from_form(form, viewer: Viewer, s: Schematic | None) -> tuple[l
         if row is None and key and not key.startswith('e:'):
             meta = storage.read_pending(key)
             if meta and upload_owner_ok(meta, viewer):
-                row = _pending_row(key, meta)
+                row = _pending_row(db, key, meta)
             else:                               # gone after 24 h, or the same form sent twice
                 errors['file'] = 'error.file_required'
         if row:
@@ -366,7 +366,7 @@ async def _files_from_form(form, viewer: Viewer, s: Schematic | None) -> tuple[l
             if 'error' in result:
                 errors |= {'file': result['error'], 'file_detail': result.get('detail', '')}
             else:
-                rows[result['token']] = _pending_row(result['token'], storage.read_pending(result['token']))
+                rows[result['token']] = _pending_row(db, result['token'], storage.read_pending(result['token']))
     kept = [r for r in rows.values() if not r['removed']]
     if not kept:
         errors.setdefault('file', 'error.file_required')
@@ -383,7 +383,7 @@ def _wanted(rows: list[dict]) -> list[tuple[str, str]]:
 async def upload_submit(request: Request, viewer: Viewer = Depends(require_upload),
                         db: Session = Depends(get_db)):
     form, f, photos = await _read_form(request)
-    rows, file_errors = await _files_from_form(form, viewer, None)
+    rows, file_errors = await _files_from_form(db, form, viewer, None)
     errors = f.validate() | file_errors
     thumbs = [storage.tmp_dir() / r['key'] / 'thumbnail.png' for r in rows if r['thumbnail'] and not r['removed']]
     if not photos and thumbs and form.get('use_thumbnail'):
@@ -425,7 +425,7 @@ async def edit_submit(request: Request, sid: int, viewer: Viewer = Depends(requi
     if not viewer.can_edit(s):
         raise HTTPException(403)
     form, f, photos = await _read_form(request)
-    rows, file_errors = await _files_from_form(form, viewer, s)
+    rows, file_errors = await _files_from_form(db, form, viewer, s)
     errors = f.validate() | file_errors
     delete_ids = {int(x) for x in form.getlist('photo_delete') if str(x).isdigit()}
     if not photos and all(p.id in delete_ids for p in s.photos):

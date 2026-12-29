@@ -244,6 +244,7 @@
  "form.detected_min": "Versión mínima",
  "form.drop_file": "Suelta aquí tu schematic o haz clic para elegirla (o varias, si tiene variantes)",
  "form.drop_photos": "Suelta aquí las fotos o haz clic para elegirlas",
+ "form.duplicate": "Este archivo ya está en",
  "form.edit_title": "Editar “{name}”",
  "form.file": "Archivos de la schematic",
  "form.file_label": "Nombre de la variante",

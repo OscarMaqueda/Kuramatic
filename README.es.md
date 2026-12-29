@@ -30,7 +30,7 @@ Guarda tus <code>.litematic</code>, <code>.schem</code>, <code>.schematic</code>
   - la versión de Minecraft que exportó el archivo;
   - lo más útil: la **versión mínima que piden sus bloques**. Una construcción con pale oak no se puede pegar antes de la 1.21.4.
 
-  También entiende la convención `{1.21.4+} Nombre.nbt`.
+  También entiende la convención `{1.21.4+} Nombre.nbt`. Si ese mismo archivo ya está en el vault, te dice dónde.
 - **Varios archivos en una misma schematic**, para las variantes de una construcción: se suben juntos, se les pone nombre y se
   ordenan arrastrando. La ficha tiene un selector, y la vista 3D, el tamaño, los materiales, la versión y la descarga son los
   de la variante elegida.

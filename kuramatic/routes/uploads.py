@@ -6,13 +6,15 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, Response
+from sqlalchemy.orm import Session
 
 from .. import storage
 from ..auth import Viewer, require_csrf, require_upload
 from ..config import get_settings
+from ..db import get_db
 from ..i18n import translator
 from ..schematic.analyze import NotVanilla, SchematicError, analyze
-from ..services import stage_upload
+from ..services import same_file, stage_upload
 
 log = logging.getLogger('kuramatic')
 router = APIRouter(prefix='/api/uploads', tags=['uploads'])
@@ -28,7 +30,7 @@ def _public(info: dict, token: str) -> dict:
     """What the upload form needs (the full material list stays on the server)."""
     keep = ('format', 'format_version', 'size', 'blocks', 'volume', 'regions', 'data_version', 'saved_with',
             'min_version', 'name', 'author', 'description', 'filename_version',
-            'pre_flattening', 'preview', 'block_entities', 'entities', 'palette_size')
+            'pre_flattening', 'preview', 'block_entities', 'entities', 'palette_size', 'sha256')
     out = {k: info.get(k) for k in keep}
     out['materials'] = info.get('materials', [])[:12]
     out['token'] = token
@@ -61,12 +63,14 @@ async def analyze_upload(up: UploadFile, viewer: Viewer) -> dict:
 
 
 @router.post('', dependencies=[Depends(require_csrf)])
-async def upload(file: UploadFile, request: Request, viewer: Viewer = Depends(require_upload)):
+async def upload(file: UploadFile, request: Request, viewer: Viewer = Depends(require_upload),
+                 db: Session = Depends(get_db)):
     """Analyse a schematic and keep it for 24 h until the form is submitted."""
     result = await analyze_upload(file, viewer)
     if 'error' not in result:
         from ..mcassets.names import name
         lang = translator(request).lang
+        result['duplicate'] = same_file(db, result['sha256'])
         result['min_version_names'] = [name(b, lang, 'block') for b in (result.get('min_version') or {}).get('by', [])]
     if result.get('error') == 'error.not_vanilla':
         t = translator(request)
