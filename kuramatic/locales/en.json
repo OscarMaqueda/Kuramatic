@@ -383,7 +383,7 @@
  "viewer.help": "Controls",
  "viewer.hint": "Drag: rotate · Right-drag: pan · Wheel: zoom · WASD: move · F: fly",
  "viewer.k_down": "down",
- "viewer.k_fast": "faster",
+ "viewer.k_fast": "faster (in full screen, Ctrl too)",
  "viewer.k_fly": "Fly",
  "viewer.k_fly_how": "click into the view and look around with the mouse; wheel = speed; Esc to leave",
  "viewer.k_focus": "Focus",

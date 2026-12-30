@@ -5,7 +5,7 @@
 //
 // Camera (like Minecraft creative flight):
 //   orbit  left-drag rotate, right-drag pan, wheel zooms towards the cursor and keeps going through blocks,
-//          W A S D move, Space up, Shift down, Ctrl faster, double click: orbit around that block
+//          W A S D move, Space up, Shift down, E or Ctrl faster, double click: orbit around that block
 //   fly    F (or the button): mouse looks around (pointer lock), same keys to fly, wheel = speed, Esc leaves
 
 const VS = `#version 300 es
@@ -165,8 +165,10 @@ async function atlasTexture(gl, blob) {
 }
 
 // ---------------------------------------------------------------- viewer
+// E as well as Ctrl: in a normal tab (not full screen, not the installed app) Ctrl+W closes it
 const KEYS = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r',
-  ArrowRight: 'r', Space: 'u', ShiftLeft: 'd', ShiftRight: 'd', ControlLeft: 'fast', ControlRight: 'fast' };
+  ArrowRight: 'r', Space: 'u', ShiftLeft: 'd', ShiftRight: 'd', KeyE: 'fast',
+  ControlLeft: 'fast', ControlRight: 'fast' };
 
 class Viewer {
   constructor(el) {
@@ -543,6 +545,11 @@ class Viewer {
     });
     const active = () => document.activeElement === el || document.pointerLockElement === c;
     const key = down => e => {
+      if (down && e.code === 'Escape' && document.fullscreenElement === el) {   // keyboardLock hands Esc to the page
+        document.exitPointerLock();
+        document.exitFullscreen();
+        return;
+      }
       if (!active() || e.altKey || e.metaKey) return;
       if (down && e.code === 'KeyF') { this.setMode(this.mode === 'fly' ? 'orbit' : 'fly'); e.preventDefault(); return; }
       const k = KEYS[e.code];
@@ -565,7 +572,8 @@ class Viewer {
     const help = el.querySelector('.viewer-help');
     el.querySelector('[data-v="help"]')?.addEventListener('click', () => { if (help) help.hidden = !help.hidden; });
     el.querySelector('[data-v="full"]')?.addEventListener('click', () => {
-      if (document.fullscreenElement) document.exitFullscreen(); else el.requestFullscreen?.();
+      if (document.fullscreenElement) document.exitFullscreen();
+      else el.requestFullscreen?.({ keyboardLock: 'browser' });      // Firefox: Ctrl+W reaches the page too
     });
     el.querySelector('[data-v="capture"]')?.addEventListener('click', async () => {
       const blob = await this.capture();

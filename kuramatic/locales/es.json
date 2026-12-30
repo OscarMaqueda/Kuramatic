@@ -383,7 +383,7 @@
  "viewer.help": "Controles",
  "viewer.hint": "Arrastra: girar · Clic derecho: mover · Rueda: zoom · WASD: andar · F: volar",
  "viewer.k_down": "bajar",
- "viewer.k_fast": "más rápido",
+ "viewer.k_fast": "más rápido (en pantalla completa, también Ctrl)",
  "viewer.k_fly": "Volar",
  "viewer.k_fly_how": "haz clic en la vista y mira con el ratón; rueda = velocidad; Esc para salir",
  "viewer.k_focus": "Centrar",

@@ -40,7 +40,7 @@ Guarda tus <code>.litematic</code>, <code>.schem</code>, <code>.schematic</code>
 - **Vista 3D en el navegador** con los modelos y texturas reales de cada bloque (escaleras, vallas, camas, cofres,
   estandartes, cabezas…), el sombreado de caras y la oclusión ambiental de Minecraft:
   - girar, desplazar y hacer zoom hacia el puntero, que no se queda atascado delante de una pared: sigue a través;
-  - andar con <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> (<kbd>Espacio</kbd> sube, <kbd>Mayús</kbd> baja y <kbd>Ctrl</kbd> va más rápido);
+  - andar con <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> (<kbd>Espacio</kbd> sube, <kbd>Mayús</kbd> baja y <kbd>E</kbd> va más rápido, o <kbd>Ctrl</kbd> en pantalla completa);
   - volar con <kbd>F</kbd> y el ratón;
   - cortar por capas (el corte enseña la parte de arriba de los bloques).
 

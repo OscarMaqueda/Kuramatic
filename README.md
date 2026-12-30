@@ -38,7 +38,7 @@ Keep your <code>.litematic</code>, <code>.schem</code>, <code>.schematic</code> 
 - **3D preview in the browser** with the real block models and textures (stairs, fences, beds, chests, banners,
   heads…), Minecraft's face shading and ambient occlusion. Orbit, pan, and zoom towards the pointer that never gets
   stuck in front of a wall (it keeps going through), walk with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>
-  (<kbd>Space</kbd> up, <kbd>Shift</kbd> down, <kbd>Ctrl</kbd> faster), fly with <kbd>F</kbd> and the mouse,
+  (<kbd>Space</kbd> up, <kbd>Shift</kbd> down, <kbd>E</kbd> faster, or <kbd>Ctrl</kbd> in full screen), fly with <kbd>F</kbd> and the mouse,
   cut the build layer by layer (the cut shows the blocks' tops). Any view can become a photo.
 - **Vanilla only**: a file with blocks from mods is refused on upload, naming the mods.
 - **Photos, tags, versions, author, source link and video** from YouTube or Bilibili with their official player (other
