@@ -100,15 +100,14 @@ def browse(request: Request, q: str = '', tag: list[str] = Param(default=[]), ve
         + ([('format', '.' + query.format, drop_url('format'))] if query.format else []) \
         + ([('fav', '', drop_url('fav'))] if query.favorites_of else [])
     fav_url = drop_url('fav') if query.favorites_of else url(params + [('fav', '1')])
-    # the tag that can be renamed, and how long its new name can be: the tags inside it have to fit too
+    # the tag that can be renamed
     tags = all_tags(db) if viewer.is_admin else []
     rename = query.tags[0] if len(query.tags) == 1 and any(tag_inside(t, query.tags[0]) for t in tags) else ''
-    rename_max = TAG_MAX - max((len(t) - len(rename) for t in tags if tag_inside(t, rename)), default=0)
     export_url = '/export' + url([(k, v) for k, v in params if k != 'sort'])[1:]
     return render(request, 'browse.html', export_url=export_url, rows=rows, total=total, query=query, pages=pages,
                   params=params, page_url=page_url, tag_url=tag_url, tag_on=tag_on, pills=pills, tagless_url=drop_url('tag'),
                   fav_url=fav_url, favorites=favorites(db, viewer.user),
-                  tag_bars=tag_bars(db, query.tags), all_tags=tags, rename=rename, rename_max=rename_max,
+                  tag_bars=tag_bars(db, query.tags), all_tags=tags, rename=rename, tag_max=TAG_MAX,
                   versions=versions.known_versions(), filtered=filtered)
 
 

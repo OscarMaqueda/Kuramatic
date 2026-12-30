@@ -82,7 +82,7 @@
     <h2>{{ t('tags.rename_title', name=rename) }}</h2>
     <div class="field">
       <label for="tag-new">{{ t('tags.new_name') }}</label>
-      <input id="tag-new" name="new" value="{{ rename }}" maxlength="{{ rename_max }}" pattern="[^,]*[^,#\/\s][^,]*" required list="all-tags" autocomplete="off">
+      <input id="tag-new" name="new" value="{{ rename }}" pattern="(?!.*[^\/]{{ '{%d}' % (tag_max + 1) }})[^,]*[^,#\/\s][^,]*" title="{{ t('tags.max', n=tag_max) }}" required list="all-tags" autocomplete="off">
       <p class="hint">{{ t('tags.rename_hint') }}</p>
     </div>
     <div class="dialog-actions">
@@ -113,7 +113,7 @@
     <h2>{{ t('tags.edit_title') }}</h2>
     <div class="field">
       <label for="tags-add">{{ t('tags.add') }}</label>
-      <input id="tags-add" name="add" list="all-tags" autocomplete="off">
+      <input id="tags-add" name="add" pattern="(?!.*[^,\/]{{ '{%d}' % (tag_max + 1) }}).*" title="{{ t('tags.max', n=tag_max) }}" list="all-tags" autocomplete="off">
     </div>
     <div class="field">
       <label for="tags-remove">{{ t('tags.remove') }}</label>

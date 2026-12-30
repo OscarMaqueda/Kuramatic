@@ -29,7 +29,8 @@ SORTS = {
     'rating': (Schematic.rating_avg.desc().nulls_last(), Schematic.rating_count.desc(), Schematic.created_at.desc()),
 }
 COMMENT_MAX = 2000
-TAG_MAX = 40
+TAG_MAX = 40                # each tag of a chain: 'farm/bone/…' can be as long as you like
+TAG_LEVELS = 100            # nobody gets there: it keeps a made-up tag from taking all the memory
 MAX_FILES = 20              # files in one schematic
 FORMATS = ('litematic', 'schem', 'schematic', 'nbt')
 
@@ -45,7 +46,7 @@ def slugify(text: str) -> str:
     return s[:120] or 'schematic'
 
 
-def clean_list(raw: str | list[str] | None, max_items: int = 20, max_len: int = TAG_MAX) -> list[str]:
+def clean_list(raw: str | list[str] | None, max_items: int = 20) -> list[str]:
     """'farm, Redstone,farm , farm / bone' -> ['farm', 'Redstone', 'farm/bone'] (deduplicated case-insensitively)."""
     if raw is None:
         return []
@@ -53,7 +54,7 @@ def clean_list(raw: str | list[str] | None, max_items: int = 20, max_len: int = 
     out, seen = [], set()
     for p in parts:
         p = re.sub(r'\s+', ' ', str(p)).strip().lstrip('#')
-        p = '/'.join(x.strip() for x in p.split('/') if x.strip())[:max_len].rstrip('/ ')
+        p = '/'.join([x.strip()[:TAG_MAX].rstrip() for x in p.split('/') if x.strip()][:TAG_LEVELS])
         if p and fold(p) not in seen:
             seen.add(fold(p))
             out.append(p)
@@ -257,7 +258,7 @@ def clean_tag_filters(raw: list[str]) -> list[str]:
     """The tags asked for in a search: trimmed, without repeats (whatever the case), at most 10."""
     out: list[str] = []
     for t in raw:
-        t = t.strip()[:TAG_MAX]
+        t = '/'.join(t.strip().split('/')[:TAG_LEVELS])
         if t and t.lower() not in {o.lower() for o in out}:
             out.append(t)
     return out[:MAX_TAG_FILTERS]
@@ -353,10 +354,8 @@ def edit_tags(db: Session, ids: list[int], add: list[str], remove: list[str]) ->
 
 def rename_tag(db: Session, old: str, new: str) -> None:
     """Give a tag another name in the whole vault, together with the tags inside it: 'farm' to 'mob' also makes
-    'farm/bone' 'mob/bone'. If the new name exists, both become one. ValueError if a name gets too long."""
+    'farm/bone' 'mob/bone'. If the new name exists, both become one."""
     names = {n: new + n[len(old):] for n in all_tags(db) if tag_inside(n, old)}
-    if any(len(n) > TAG_MAX for n in names.values()):
-        raise ValueError(new)
     _retag(db, Schematic.tags.any(Tag.name.in_(list(names))), lambda tags: [names.get(n, n) for n in tags])
     for name in names.values():                 # only its capitals changed: it is still the same row
         db.execute(update(Tag).where(Tag.name == name).values(name=name))

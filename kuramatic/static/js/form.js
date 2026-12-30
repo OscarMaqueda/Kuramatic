@@ -38,8 +38,8 @@ window.Kuramatic.onPage(carry => {
       hidden.value = items.join(', ');
     };
     const add = raw => {
-      raw.split(',').map(s => s.trim().replace(/^#/, '').split('/').map(x => x.trim()).filter(Boolean).join('/')).filter(Boolean).forEach(v => {
-        if (!items.some(x => x.toLowerCase() === v.toLowerCase())) items.push(v.slice(0, 60));
+      raw.split(',').map(s => s.trim().replace(/^#/, '').split('/').map(x => x.trim().slice(0, 40).trim()).filter(Boolean).join('/')).filter(Boolean).forEach(v => {
+        if (!items.some(x => x.toLowerCase() === v.toLowerCase())) items.push(v);
       });
       render();
     };

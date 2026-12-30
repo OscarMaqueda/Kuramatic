@@ -281,6 +281,19 @@ def test_sub_tags(make_client):
     assert list(both) == ['', 'Farm'] and both['Farm'][0][2:] == ('/?tag=farm%2Fsugar', True)
 
 
+def test_a_chain_of_tags_has_no_limit_only_each_tag(make_client):
+    c = make_client()
+    setup_admin(c)
+    chain = '/'.join(f'A rather long tag, number {i}'.replace(',', '') for i in range(20))
+    loc, _ = upload(c, tags=chain + ', ' + 'x' * 50 + '/y')
+    assert c.get('/api/tags').json() == [chain, 'x' * 40 + '/y']
+    page = c.get('/', params={'tag': chain})
+    assert loc in page.text
+    c.post('/tags/rename', data={'csrf_token': csrf_of(page.text), 'old': chain, 'new': chain + '/More'})
+    assert c.get('/api/tags').json()[0] == chain + '/More'
+    assert c.get('/api/schematics', params={'tag': chain + '/More'}).json()['total'] == 1
+
+
 def test_edit_the_tags_of_several_and_rename_them(make_client):
     c = make_client(KURAMATIC_REGISTRATION='true')
     setup_admin(c)
@@ -309,9 +322,9 @@ def test_edit_the_tags_of_several_and_rename_them(make_client):
     assert tags()['C'] == ['MOB/x', 'MOB/x/bone'] and list(tags(q='mob')) == ['A', 'B', 'C']
     post('/tags/rename', old='New', new='nEW')                                    # only the capitals
     assert c.get('/api/tags').json() == ['Farmhouse', 'MOB/x', 'MOB/x/bone', 'nEW']
-    for new in ('a, b', ' / ', 'n' * 38):                                         # not one name; 'n…/bone' would not fit
+    for new in ('a, b', ' / '):                                                   # not one name
         assert post('/tags/rename', old='MOB/x', new=new).status_code == 400
-    assert 'maxlength="35"' in c.get('/?tag=MOB/x').text and 'rename-dialog' not in c.get('/?tag=nope').text
+    assert 'rename-dialog' in c.get('/?tag=MOB/x').text and 'rename-dialog' not in c.get('/?tag=nope').text
     assert [s['updated_at'] for s in c.get('/api/schematics').json()['items']] == before
 
     c.cookies.clear()

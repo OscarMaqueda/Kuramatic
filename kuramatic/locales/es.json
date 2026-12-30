@@ -345,6 +345,7 @@
  "tags.add": "Añadir",
  "tags.edit_hint": "Varios, separados por comas. Los demás tags que tengan se quedan como están.",
  "tags.edit_title": "Tags de las seleccionadas",
+ "tags.max": "Hasta {n} caracteres por etiqueta; puedes encadenar las que quieras con /",
  "tags.new_name": "Nombre nuevo",
  "tags.remove": "Quitar",
  "tags.rename": "Renombrar tag",

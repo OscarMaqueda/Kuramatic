@@ -345,6 +345,7 @@
  "tags.add": "Add",
  "tags.edit_hint": "Several, separated by commas. The rest of their tags stay as they are.",
  "tags.edit_title": "Tags of the selected ones",
+ "tags.max": "Up to {n} characters per tag; chain as many as you like with /",
  "tags.new_name": "New name",
  "tags.remove": "Remove",
  "tags.rename": "Rename tag",

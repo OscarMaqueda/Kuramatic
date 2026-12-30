@@ -24,10 +24,7 @@ def edit(ids: str = Form(''), add: str = Form(''), remove: str = Form(''), next:
 @router.post('/tags/rename')
 def rename(old: str = Form(), new: str = Form(), db: Session = Depends(get_db)):
     names = clean_list(new)
-    try:
-        if len(names) != 1:
-            raise ValueError(new)
-        rename_tag(db, old, names[0])
-    except ValueError:                          # the form does not let it be sent
-        raise HTTPException(400) from None
+    if len(names) != 1:                         # the form does not let it be sent
+        raise HTTPException(400)
+    rename_tag(db, old, names[0])
     return RedirectResponse('/?' + urlencode({'tag': names[0]}), 303)

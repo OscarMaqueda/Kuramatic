@@ -40,7 +40,7 @@ class Tag(Base):
     __tablename__ = 'tags'
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(40, collation='NOCASE'), unique=True)
+    name: Mapped[str] = mapped_column(String(40, collation='NOCASE'), unique=True)  # SQLite does not enforce the 40
 
 
 class StoredFile:
