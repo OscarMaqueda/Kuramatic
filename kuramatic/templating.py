@@ -35,7 +35,7 @@ def _static_hash() -> str:
 
 STATIC_VERSION = _static_hash()
 
-_md = MarkdownIt('commonmark', {'html': False, 'linkify': False, 'typographer': True}) \
+_md = MarkdownIt('commonmark', {'html': False, 'linkify': False, 'typographer': True, 'breaks': True}) \
     .enable(['table', 'strikethrough'])
 _md.validateLink = lambda url: url.strip().lower().startswith(('http://', 'https://', '/', '#', 'mailto:'))
 

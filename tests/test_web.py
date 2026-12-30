@@ -419,6 +419,11 @@ def test_markdown_preview_is_safe(make_client):
     assert c.post('/api/uploads/markdown', json={'text': 'x'}).status_code == 403     # CSRF
 
 
+def test_markdown_keeps_single_line_breaks():
+    from kuramatic.templating import render_markdown
+    assert render_markdown('Credits:\nFarm: A\n\nEnd') == '<p>Credits:<br />\nFarm: A</p>\n<p>End</p>\n'
+
+
 def test_unknown_pages_get_a_real_404_page(make_client):
     c = make_client()
     setup_admin(c)
